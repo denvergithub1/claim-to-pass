@@ -131,8 +131,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('#hdr-acct [data-
   const FREE=CFG.freeVideos||['01-novelty-and-prior-art-102','how-to-use-this-site'],cache={};
   // privateContent on: every question, video and caption sits in private storage except the site tour, and the free
   // sample (preview, patterns, the first video) is read from there by any signed-in user (step 9 of supabase-setup.sql).
-  const isPrivate=p=>CFG.privateContent?(/^data\/(bank|predicted|preview|patterns)\.json$/.test(p)||/^exams\//.test(p)||(/^(videos|captions)\//.test(p)&&!/\/how-to-use-this-site\./.test(p)))
-    :(/^data\/(bank|predicted)\.json$/.test(p)||/^exams\//.test(p)||(/^(videos|captions)\//.test(p)&&!FREE.some(f=>p.includes('/'+f+'.'))));
+  const isPrivate=p=>CFG.privateContent?(/^data\/(bank|predicted|current|preview|patterns)\.json$/.test(p)||/^exams\//.test(p)||(/^(videos|captions)\//.test(p)&&!/\/how-to-use-this-site\./.test(p)))
+    :(/^data\/(bank|predicted|current)\.json$/.test(p)||/^exams\//.test(p)||(/^(videos|captions)\//.test(p)&&!FREE.some(f=>p.includes('/'+f+'.'))));
   window.PB_CONTENT={isPrivate:async p=>isPrivate(p)&&(CFG.privateContent||!(await onHost())),url:async p=>{await ready;if(!sb)return null;const c=cache[p];if(c&&c.t>Date.now())return c.u;
     try{const {data,error}=await sb.storage.from(CFG.contentBucket||'course').createSignedUrl(p,6*3600);if(error||!data)return null;cache[p]={u:data.signedUrl,t:Date.now()+5*3600e3};return data.signedUrl}catch(e){return null}}};
 }
