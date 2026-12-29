@@ -69,154 +69,178 @@ Leave autoplay on, and the next video starts by itself.
 Exam patterns shows what today's exam tests most, with a short video for each pattern, and practice questions written for the current exam.
 
 18
-00:01:10.919 --> 00:01:17.429
+00:01:10.919 --> 00:01:15.881
 On Practice questions, choose a topic, and where the questions come from.
 
 19
-00:01:17.429 --> 00:01:26.257
-You can pick all past exams, only the 1997 to 1999 exams, only the 2000 to 2003 exams, or one exam.
+00:01:15.881 --> 00:01:19.755
+There are eight hundred and ninety five questions in all.
 
 20
-00:01:27.107 --> 00:01:32.458
-While you answer, you can cross out choices you have ruled out, and highlight words in the question.
+00:01:19.755 --> 00:01:29.612
+You can pick all past exams, only the 1997 to 1999 exams, only the 2000 to 2003 exams, one exam, the predicted questions, or the current-law set.
 
 21
-00:01:32.458 --> 00:01:33.635
-Then pick your answer.
+00:01:29.612 --> 00:01:36.817
+That set has fifty questions on today's law, such as the AIA, PTAB trials, eligibility, the PCT, and fees.
 
 22
-00:01:34.485 --> 00:01:36.426
-Stuck on how a question is worded?
+00:01:37.667 --> 00:01:43.018
+While you answer, you can cross out choices you have ruled out, and highlight words in the question.
 
 23
-00:01:36.426 --> 00:01:40.536
-Say it simply rewrites it in plain English, keeping every date and fact.
+00:01:43.018 --> 00:01:44.195
+Then pick your answer.
 
 24
-00:01:40.536 --> 00:01:44.875
-How to approach it gives you steps for working it out, but never the answer.
+00:01:45.045 --> 00:01:46.986
+Stuck on how a question is worded?
 
 25
-00:01:45.725 --> 00:01:49.103
-Main idea sums up the key rule in one short sentence.
+00:01:46.986 --> 00:01:51.096
+Say it simply rewrites it in plain English, keeping every date and fact.
 
 26
-00:01:49.103 --> 00:01:52.353
-It tells you the answer, so try the question first.
+00:01:51.096 --> 00:01:55.435
+How to approach it gives you steps for working it out, but never the answer.
 
 27
-00:01:52.353 --> 00:01:56.624
-Press How to remember for a memory trick that makes the rule stick.
+00:01:56.285 --> 00:01:59.507
+Main idea sums up the key rule in one short sentence.
 
 28
-00:01:56.624 --> 00:01:59.109
-Then tell the site whether you have it.
+00:01:59.507 --> 00:02:02.608
+It tells you the answer, so try the question first.
 
 29
-00:01:59.109 --> 00:02:01.213
-If not, it reminds you next time.
+00:02:02.608 --> 00:02:04.979
+Then tell the site whether you have it.
 
 30
-00:02:02.063 --> 00:02:08.092
-After you answer, you see the right answer, a simple explanation, and where to find it in the MPEP.
+00:02:04.979 --> 00:02:06.986
+If not, it reminds you next time.
 
 31
-00:02:08.092 --> 00:02:13.391
-You can save the question to Review later, send it to your notes, or add it to a topic.
+00:02:06.986 --> 00:02:14.343
+Find it in the MPEP shows where the rule lives, and a phrase to type into the search box of the MPEP you get on test day.
 
 32
-00:02:14.241 --> 00:02:21.814
-Press Compare similar to see questions that test the same rule but come out differently, each with its answer and the words that differ.
+00:02:14.343 --> 00:02:16.167
+Press Copy to copy the phrase.
 
 33
-00:02:22.664 --> 00:02:25.633
-The question map shows every question as a square.
+00:02:16.167 --> 00:02:21.031
+Practising that search now makes looking things up on the real exam much faster.
 
 34
-00:02:25.633 --> 00:02:27.653
-Green is right, and red is missed.
+00:02:21.881 --> 00:02:27.911
+After you answer, you see the right answer, a simple explanation, and where to find it in the MPEP.
 
 35
-00:02:27.653 --> 00:02:31.453
-Click a red square to go straight back to a question you missed.
+00:02:27.911 --> 00:02:33.209
+You can save the question to Review later, send it to your notes, or add it to a topic.
 
 36
-00:02:32.303 --> 00:02:35.722
-When you feel ready, take one of the four final exams.
+00:02:34.059 --> 00:02:41.633
+Press Compare similar to see questions that test the same rule but come out differently, each with its answer and the words that differ.
 
 37
-00:02:35.722 --> 00:02:40.090
-Each one is fifty questions in three hours, timed like the real test.
+00:02:42.483 --> 00:02:45.452
+The question map shows every question as a square.
 
 38
-00:02:40.940 --> 00:02:49.280
-In timed sessions and final exams, every question is numbered, and an answer locks once you pick it, until you finish and score.
+00:02:45.452 --> 00:02:47.471
+Green is right, and red is missed.
 
 39
-00:02:49.280 --> 00:02:52.993
-Main idea stays hidden, unless you turn it on at the top.
+00:02:47.471 --> 00:02:51.272
+Click a red square to go straight back to a question you missed.
 
 40
-00:02:53.843 --> 00:02:59.923
-Flashcards and short videos turn the questions into cards you can flip, or play as a short narrated video.
+00:02:52.122 --> 00:02:55.541
+When you feel ready, take one of the four final exams.
 
 41
-00:03:00.773 --> 00:03:09.755
-Exam PDFs has the original USPTO exams from 1997 to 2003, with a notes box beside every page.
+00:02:55.541 --> 00:02:59.909
+Each one is fifty questions in three hours, timed like the real test.
 
 42
-00:03:10.605 --> 00:03:15.302
-My notes keeps everything you save, and each note links back to where it came from.
+00:03:00.759 --> 00:03:08.977
+In timed sessions and final exams, every question is numbered, and an answer locks once you pick it, until you finish and score.
 
 43
-00:03:15.302 --> 00:03:20.055
-Review later lists everything you flagged, and can quiz you on just those questions.
+00:03:08.977 --> 00:03:14.241
+Main idea and Find it in the MPEP stay hidden, unless you turn them on at the top.
 
 44
-00:03:20.905 --> 00:03:27.711
-Notes and Review later belong to the exam page you are on, so patent bar notes never mix with your other exams.
+00:03:15.091 --> 00:03:21.171
+Flashcards and short videos turn the questions into cards you can flip, or play as a short narrated video.
 
 45
-00:03:28.561 --> 00:03:30.470
-Studying for another exam too?
+00:03:22.021 --> 00:03:31.003
+Exam PDFs has the original USPTO exams from 1997 to 2003, with a notes box beside every page.
 
 46
-00:03:30.470 --> 00:03:36.454
-Open Other exams from the account menu, give your exam prep a name, and press Create and open.
+00:03:31.853 --> 00:03:36.550
+My notes keeps everything you save, and each note links back to where it came from.
 
 47
-00:03:37.304 --> 00:03:41.407
-Your exam prep opens on its own page, under the name you chose.
+00:03:36.550 --> 00:03:41.303
+Review later lists everything you flagged, and can quiz you on just those questions.
 
 48
-00:03:41.407 --> 00:03:49.613
-Upload practice exams, practise them, make flashcards, and add your own videos, from a YouTube or Vimeo link, or a video file.
+00:03:42.153 --> 00:03:48.959
+Notes and Review later belong to the exam page you are on, so patent bar notes never mix with your other exams.
 
 49
-00:03:50.463 --> 00:03:53.270
-Your Profile is shared by every exam page.
+00:03:49.809 --> 00:03:51.718
+Studying for another exam too?
 
 50
-00:03:53.270 --> 00:04:00.085
-Set your exam date for a countdown, see your progress, and find your exam pages, exam preps and plans.
+00:03:51.718 --> 00:03:57.702
+Open Other exams from the account menu, give your exam prep a name, and press Create and open.
 
 51
-00:04:00.935 --> 00:04:07.612
-MPEP and updates links to the current MPEP and the Prometric test tutorial, and lists recent rule changes.
+00:03:58.552 --> 00:04:02.655
+Your exam prep opens on its own page, under the name you chose.
 
 52
-00:04:08.462 --> 00:04:12.430
-Help and FAQ answers the most common questions about the site.
+00:04:02.655 --> 00:04:10.861
+Upload practice exams, practise them, make flashcards, and add your own videos, from a YouTube or Vimeo link, or a video file.
 
 53
-00:04:13.280 --> 00:04:17.554
-And if you get stuck, press Ask admin at the bottom right of any page.
+00:04:11.711 --> 00:04:14.518
+Your Profile is shared by every exam page.
 
 54
-00:04:17.554 --> 00:04:19.446
-The admin replies within a day.
+00:04:14.518 --> 00:04:21.333
+Set your exam date for a countdown, see your progress, and find your exam pages, exam preps and plans.
 
 55
-00:04:19.446 --> 00:04:20.789
+00:04:22.183 --> 00:04:28.860
+MPEP and updates links to the current MPEP and the Prometric test tutorial, and lists recent rule changes.
+
+56
+00:04:29.710 --> 00:04:33.678
+Help and FAQ answers the most common questions about the site.
+
+57
+00:04:34.528 --> 00:04:37.950
+At the bottom of every page is the copyright notice.
+
+58
+00:04:37.950 --> 00:04:47.691
+The site's design, videos, explanations, main ideas, MPEP search phrases and new questions belong to Claim to Pass, so please keep them to yourself.
+
+59
+00:04:48.541 --> 00:04:52.814
+And if you get stuck, press Ask admin at the bottom right of any page.
+
+60
+00:04:52.814 --> 00:04:54.707
+The admin replies within a day.
+
+61
+00:04:54.707 --> 00:04:56.050
 Good luck on the exam.
 
