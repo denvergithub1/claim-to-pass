@@ -260,6 +260,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 .site-foot{margin:48px 0 0;padding:18px 0 0;border-top:1px solid var(--line,#e5e7eb);font-size:12.5px;line-height:1.5;color:var(--muted,#667085)}.site-foot p{margin:0 0 6px}.site-foot p:first-child{font-weight:600}
 .pbsample{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--amber-l,#fff7e0);border:1px solid light-dark(#f3d27a,#6b5a1e);font-size:14px}
 .uv{max-width:720px;max-height:86vh;overflow:auto}.uv h4{margin:14px 0 4px;font-size:14px}.uv ul{margin:0;padding-left:20px}.uv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.uv-grid div{background:var(--bg2,#f3f4f6);border-radius:8px;padding:8px;text-align:center}.uv-grid b{display:block;font-size:18px}.uv-grid span{font-size:12px;color:var(--muted)}.uv-t{width:100%;font-size:13px}.uv-t td{padding:3px 6px;border-bottom:1px solid var(--line,#e5e7eb)}.uv-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.u-del{color:light-dark(#b42318,#f97066)}
+.trf-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.trf-kpi div{background:var(--bg2,#f3f4f6);border-radius:8px;padding:8px 10px}.trf-kpi b{display:block;font-size:20px}.trf-kpi span{font-size:12px;color:var(--muted)}.trf-bars{display:flex;align-items:flex-end;gap:2px;height:110px;margin-top:14px;border-bottom:1px solid var(--line,#e5e7eb)}.trf-b{flex:1;height:100%;display:flex;align-items:flex-end}.trf-b i{display:block;width:100%;min-height:1px;background:var(--teal,#14b8a6);border-radius:3px 3px 0 0}.trf-ax{display:flex;justify-content:space-between;margin-top:4px}
 </style>
 </head>
 <body>
@@ -559,6 +560,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
   <h2>Admin settings</h2>
   <p class="muted" style="margin-bottom:14px">Only you can open this page. Here you see how students are doing, set the prices, give free access and change the site's text. To change questions, answers and explanations, use <a href="#qedit">Edit questions</a>.</p>
   <div class="grid g3" id="st-kpi"></div>
+  <div class="card" id="st-traffic" style="margin-top:14px"></div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>Most problematic topics</h3><p class="small muted">Share of answers that were wrong, worst first.</p><div id="st-topics"></div></div>
     <div class="card"><h3>Most-missed questions</h3><div id="st-qs"></div></div>
@@ -569,7 +571,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
     <div class="row" style="margin-top:8px"><div><label class="f" for="pb-up">Starting payment (0 for none)</label><input type="number" id="pb-up" min="0" max="9999" step="0.01" style="width:110px"></div><div><label class="f" for="pb-upm">Months it covers</label><input type="number" id="pb-upm" min="1" max="12" step="1" style="width:110px"></div><div><label class="f" for="pb-price">Monthly price after that</label><input type="number" id="pb-price" min="0.5" max="999" step="0.01" style="width:110px"></div>
     <div><label class="f" for="pb-free">Free practice questions</label><input type="number" id="pb-free" min="0" max="1000" step="1" style="width:110px"></div>
     <div><label class="f" for="pb-trial">Free trial days (0 for none)</label><input type="number" id="pb-trial" min="0" max="90" step="1" style="width:110px"></div></div>
-    <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="pb-save">Save</button><span class="small muted" id="pb-sum"></span></div><p class="small muted" style="margin-top:6px">When the paid files are kept private (step 7 of the setup guide), the free preview holds 42 sample questions, so set free questions to 42 or fewer.</p></div>
+    <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="pb-save">Save</button><span class="small muted" id="pb-sum"></span></div><p class="small muted" style="margin-top:6px">Students without a plan see exactly this many sample questions, spread across the topics (up to 42 when the paid files are kept private).</p></div>
   <div class="card" style="margin-top:14px" id="bl-card"><h3>Other exams plan</h3>
     <p class="small muted">Students pay this each month to save their exam preps for other exams and open them later. A new price applies to new subscribers.</p>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="bl-on"> Charge for saving projects (turn off to let every signed-in student save for free)</label>
@@ -654,9 +656,9 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 <div id="notif"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="config.js?v=20261230e"></script>
-<script src="backend.js?v=20261230e"></script>
-<script src="app.js?v=20261230e"></script>
+<script src="config.js?v=20261230f"></script>
+<script src="backend.js?v=20261230f"></script>
+<script src="app.js?v=20261230f"></script>
 <script>(function(){var y=new Date().getFullYear(),e=document.getElementById("cr-yr");if(e&&y>2026)e.textContent="2026–"+y})()</script>
 </body>
 </html>

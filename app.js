@@ -87,7 +87,7 @@ function mergeProg(r,l){if(!l||typeof l!=='object')return null;const m={...r};le
   else if(k!=='sess'&&k!=='watched'&&k!=='days'&&typeof v==='object'&&v&&typeof rv==='object'&&!Array.isArray(v)){const u={...v,...rv};if(Object.keys(u).length>Object.keys(rv).length){m[k]=u;ch=true}}}
  return ch?m:null}
 async function initSync(){
- const known=()=>{if(!U.known){U.known=true;if(ADMIN_V.includes(curView))route()}};
+ const known=()=>{if(!U.known){U.known=true;if(ADMIN_V.includes(curView))route();const q=TRK.q.splice(0);q.forEach(trkSend)}};
  if(!window.claude||!claude.use){known();return}
  claude.use('tts').then(t=>{NAR.t=t}).catch(()=>{});
  try{
@@ -129,13 +129,23 @@ const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','top
 const VIEWS=['myvids','home','preps','profile','qedit','patterns','flash','faq','stats','start','topics','videos','practice','exams','notes','review','upload','mpep','admin'];
 let curView='start';
 const ADMIN_V=['stats','admin','qedit'];
+// ───────── site traffic: an anonymous count per page view, never from the admin's browser ─────────
+// The browser gets a random id (pbsc.vid); nothing personal is sent. Once the admin has signed in on a browser,
+// that browser is never counted again (pbsc.notrack), even when signed out.
+const TRK={q:[],n:0,last:''};
+function trkId(k,store){try{let v=store.getItem(k);if(!/^[a-z0-9]{8,32}$/.test(v||'')){v=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g,'').slice(0,20);store.setItem(k,v)}return v}catch(e){return ''}}
+function trackView(v){if(!window.PB_ACCOUNT||!PB_ACCOUNT.track)return;if(!U.known){TRK.q.push(v);return}trkSend(v)}
+function trkSend(v){try{if(U.admin){localStorage.setItem('pbsc.notrack','1');return}if(localStorage.getItem('pbsc.notrack')==='1')return}catch(e){}
+ if(v===TRK.last||TRK.n>150)return;TRK.last=v;TRK.n++;let ref='';try{const r=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,''):'';if(r&&r!==location.hostname.replace(/^www\./,''))ref=r.toLowerCase()}catch(e){}
+ const vid=trkId('pbsc.vid',localStorage),sid=trkId('pbsc.sid',sessionStorage);if(!vid||!sid)return;
+ PB_ACCOUNT.track({vid,sid,view:(window.PB_ACCOUNT.signedIn&&!PB_ACCOUNT.signedIn()&&window.PB_CONFIG&&PB_CONFIG.requireSignIn)?'signin':v,ref:TRK.n===1?ref:'',dev:matchMedia('(max-width: 760px)').matches?'mobile':'desktop'})}
 function route(){let v=(location.hash||(PREP_AT_LOAD&&!PREP_URL_DONE?'#start':'#home')).slice(1);if(!VIEWS.includes(v))v='home';
  // admin pages never show to anyone else, not even their empty frame (the data itself is protected by the database rules)
  if(ADMIN_V.includes(v)&&!U.admin){if(!U.known){curView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));return}v='home';try{history.replaceState(null,'','#home')}catch(e){}}curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='v-'+v));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));document.querySelectorAll('#tabbar [data-tv]').forEach(a=>a.classList.toggle('active',a.dataset.tv===v));sideMenu(false);
  if(v!=='practice'&&QH_Q)qhClose();if(v==='qedit'){qeHome();$('#qe-t').innerHTML='<option value="all">All topics</option>'+TOPICS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderQEdit()}if(v==='notes')renderNotes();if(v==='review')renderReview();if(v==='start')renderProgress();if(v==='upload')renderUploads();if(v==='preps')renderProj();if(v==='profile')renderProfile();if(v==='home'){renderHome();const ht=$('#home-tour');if(ht&&!ht.dataset.w){ht.dataset.w=1;ht.addEventListener('toggle',()=>{if(ht.open&&!$('#howto-home').src)loadInto($('#howto-home'),'how-to-use-this-site',$('#howto-home-st'),false)})}}if(v==='myvids')renderMyVids();if(v==='practice')updCount();if(v==='topics')renderTopics();if(v==='stats')renderStats();if(v==='flash')renderFlash();if(v==='patterns')renderPatterns();if(v==='start'){renderResume();renderPlans()}if(v==='practice'&&!P)renderResume();if(v==='faq'&&!$('#howto').src)loadInto($('#howto'),'how-to-use-this-site',$('#howto-st'),false);
- updAskCtx();if(typeof pbGate==='function')pbGate();window.scrollTo(0,0)}
+ updAskCtx();if(typeof pbGate==='function')pbGate();if(typeof trackView==='function')trackView(v);window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 // phone: the side menu opens as a sheet from the Menu button in the bottom bar
 function sideMenu(open){const sd=$('#side'),b=$('#tb-menu');if(!sd||!b)return;sd.classList.toggle('open',!!open);b.setAttribute('aria-expanded',open?'true':'false')}
@@ -923,7 +933,26 @@ document.addEventListener('click',async e=>{const t=e.target;if(!U.admin)return;
 let statsAll=[];
 function initStats(db){try{db.collection('stats').onSnapshot(s=>{statsAll=s.docs.map(d=>({uid:d.id,...d.data()}));if(curView==='stats')renderStats()},()=>{})}catch(e){}}
 $('#st-search')&&$('#st-search').addEventListener('input',()=>renderStats());
-function renderStats(){renderTxtAdmin();if(!U.admin){$('#st-kpi').innerHTML='<p class="muted">This page is for the site admin only.</p>';$('#st-topics').innerHTML=$('#st-qs').innerHTML=$('#st-users').innerHTML='';return}
+const TRF={days:30,at:0,data:null,err:''};
+const TVN={home:'Home',start:'Start here',topics:'Study topics',videos:'Topic videos',patterns:'Exam patterns',practice:'Practice questions',flash:'Flashcards',exams:'Exam PDFs',notes:'My notes',review:'Review later',upload:'Upload an exam',preps:'My exam preps',profile:'Profile',mpep:'MPEP and updates',faq:'Help and FAQ',myvids:'My videos',signin:'Sign-in screen'};
+async function renderTraffic(force){const el=$('#st-traffic');if(!el)return;
+ if(!window.PB_ACCOUNT||!PB_ACCOUNT.traffic){el.innerHTML='<h3>Site traffic</h3><p class="small muted">Traffic is counted on your own site (claimtopass.com), where sign-in runs through Supabase.</p>';return}
+ if(!force&&TRF.data&&Date.now()-TRF.at<60000){drawTraffic();return}
+ if(!TRF.data)el.innerHTML='<h3>Site traffic</h3><p class="small muted">Loading…</p>';
+ try{TRF.data=await PB_ACCOUNT.traffic(TRF.days,Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC');TRF.err='';TRF.at=Date.now()}catch(e){TRF.err=e.message||'could not load'}drawTraffic()}
+function drawTraffic(){const el=$('#st-traffic');if(!el)return;const d=TRF.data;
+ const head=`<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Site traffic</h3><div class="row" style="gap:6px">${[7,30,90].map(n=>`<button class="btn btn-sm ${TRF.days===n?'btn-blue':'btn-ghost'}" data-trd="${n}">${n} days</button>`).join('')}<button class="btn btn-ghost btn-sm" data-trd="r">Refresh</button></div></div><p class="small muted" style="margin:4px 0 10px">Everyone who opens the site, signed in or not. Your own visits are never counted. No names, emails or IP addresses are kept.</p>`;
+ if(TRF.err){el.innerHTML=head+`<p class="small">Traffic could not load: ${esc(TRF.err)}.</p>`;return}if(!d){el.innerHTML=head;return}
+ const t=d.tot||{},days=d.days||[],by=Object.fromEntries(days.map(x=>[String(x.day).slice(0,10),x]));const list=[];const now=new Date();
+ for(let i=TRF.days-1;i>=0;i--){const x=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const k=x.toLocaleDateString('en-CA');list.push({k,x,v:by[k]||{visitors:0,visits:0,views:0}})}
+ const today=list[list.length-1].v,max=Math.max(1,...list.map(x=>x.v.visitors));
+ el.innerHTML=head+`<div class="trf-kpi">${[[d.live||0,'on the site now'],[today.visitors,'visitors today'],[t.visitors||0,`visitors, last ${TRF.days} days`],[t.visits||0,'visits'],[t.views||0,'pages viewed'],[t.visitors?Math.round((t.signed||0)/t.visitors*100)+'%':'–','of visitors signed in'],[t.visits?Math.round((t.mobile||0)/t.visits*100)+'%':'–','of visits on a phone']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+ <div class="trf-bars" role="img" aria-label="Visitors each day">${list.map(x=>`<div class="trf-b" title="${x.x.toLocaleDateString(undefined,{month:'short',day:'numeric'})}: ${x.v.visitors} visitors, ${x.v.visits} visits, ${x.v.views} pages"><i style="height:${Math.round(x.v.visitors/max*100)}%"></i></div>`).join('')}</div>
+ <div class="trf-ax small muted"><span>${list[0].x.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><span>Visitors each day (most: ${max===1&&!list.some(x=>x.v.visitors)?0:max})</span><span>Today</span></div>
+ <div class="grid g2" style="margin-top:12px"><div><h4 style="margin:0 0 6px">Most viewed pages</h4>${(d.pages||[]).length?`<table class="uv-t"><tbody>${d.pages.map(p=>`<tr><td>${esc(TVN[p.view]||p.view)}</td><td>${p.n}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">None yet.</p>'}</div>
+ <div><h4 style="margin:0 0 6px">Where visitors came from</h4>${(d.refs||[]).length?`<table class="uv-t"><tbody>${d.refs.map(r=>`<tr><td>${esc(r.ref)}</td><td>${r.n} visits</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">No other websites yet. Visits typed in or from bookmarks are not listed here.</p>'}</div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trd]');if(!b||!U.admin)return;if(b.dataset.trd!=='r')TRF.days=+b.dataset.trd;renderTraffic(true)});
+function renderStats(){renderTxtAdmin();if(U.admin)renderTraffic();if(!U.admin){$('#st-kpi').innerHTML='<p class="muted">This page is for the site admin only.</p>';$('#st-topics').innerHTML=$('#st-qs').innerHTML=$('#st-users').innerHTML='';return}
  const us=statsAll.filter(u=>u.c+u.w>0);const tot=us.reduce((a,u)=>a+u.c+u.w,0),ok=us.reduce((a,u)=>a+u.c,0);const wk=Date.now()-7*864e5;
  $('#st-kpi').innerHTML=[[statsAll.length,'people signed in to the site'],[us.length,'students who have practised'],[us.filter(u=>u.last>wk).length,'active in the last 7 days'],[tot.toLocaleString(),'answers given'],[tot?Math.round(ok/tot*100)+'%':'–','answered correctly overall']].map(([n,l])=>`<div class="card"><b style="font:600 30px Lora,serif">${esc(n)}</b><div class="small muted">${esc(l)}</div></div>`).join('');
  const bt={};us.forEach(u=>{for(const [t,x] of Object.entries(u.by||{})){bt[t]=bt[t]||{c:0,w:0,n:0};bt[t].c+=x.c;bt[t].w+=x.w;bt[t].n++}});

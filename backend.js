@@ -150,6 +150,9 @@ async function fnWhy(error,name){let st=0,body=null;try{const r=error.context;st
   if(st===401&&!m)return 'your sign-in was not accepted; sign out and in again';
   return m||error.message||'unknown error'}
 window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
+  // site traffic: one anonymous count per page view (the database ignores the admin), and the admin's totals
+  track:o=>{ready.then(()=>{if(sb)sb.rpc('log_visit',{p_vid:o.vid,p_sid:o.sid,p_view:o.view,p_ref:o.ref||'',p_dev:o.dev||''}).then(()=>{},()=>{})})},
+  traffic:async(days,tz)=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.rpc('visit_stats',{p_days:days,p_tz:tz||'UTC'});if(error)throw new Error(/function|does not exist|schema cache/i.test(error.message||'')?'run step 10 of supabase-setup.sql in Supabase first':(error.message||'could not load'));return data},
   deleteUser:async uid=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.functions.invoke('admin-delete-user',{body:{uid}});if(error)throw new Error('Could not delete: '+await fnWhy(error,'admin-delete-user')+'.');if(!data||!data.ok)throw new Error('Could not delete: '+((data&&data.error)||'the delete function gave no answer')+'.');return data}};
 const boot=()=>ready.then(()=>{if(!sb)return;side();if(!session&&CFG.requireSignIn)openBox('in')});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
