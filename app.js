@@ -114,8 +114,8 @@ async function initSync(){
   },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser'});
  }catch(e){}
 }
-const U={user:null,id:null,owner:false,admin:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:30,pbFree:20,pbTrial:0,pbUp:200,pbUpMonths:6},SUB=null,BILL_OLD=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
-const PAID_ST=['active','trialing','comp','past_due'];
+const U={user:null,id:null,owner:false,admin:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:30,pbFree:20,pbTrial:0,pbUp:300,pbUpMonths:6},SUB=null,BILL_OLD=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
+const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','topics','videos','patterns','practice','flash','exams','notes','review'],pbLand={};
 
 
 // ───────── routing ─────────
@@ -201,7 +201,7 @@ async function diagnose(id,stEl){const u=new URL('videos/'+id+'.mp4',location.hr
    else why=`The file is there (${len?Math.round(len/1024)+' KB':'size unknown'}, type ${ct||'unknown'}) but this browser could not play it.`}}
  catch(e){why='The browser could not request the file ('+(e.message||e)+').'}
  stEl.innerHTML=`This video could not load from <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>. ${esc(why)}`}
-function playVideo(id,topic,auto,fromQueue,start){const x=VIDEOS.find(v=>v.id===id);if(!x)return;if(!GEN&&!pbOk()&&VIDEOS[0]&&id!==VIDEOS[0].id){if(auto&&!fromQueue&&!start)pbPay('videos');else if(!auto)pbPay('videos');return}curVid={...x,topic:topic||x.topic};const el=$('#vid');
+function playVideo(id,topic,auto,fromQueue,start,quiet){const x=VIDEOS.find(v=>v.id===id);if(!x)return;if(!GEN&&!pbOk()&&VIDEOS[0]&&(pbLocked()||id!==VIDEOS[0].id)){if(!quiet&&!pbLocked()&&!fromQueue)pbPay('videos');return}curVid={...x,topic:topic||x.topic};const el=$('#vid');
  el.onloadedmetadata=start>5?()=>{el.onloadedmetadata=null;try{el.currentTime=Math.min(start,(el.duration||start+1)-1)}catch(e){}}:null;
  loadInto(el,id,$('#v-load'),auto);
  if(fromQueue||auto){const g=PG();g.vid={id,topic:curVid.topic,t:start||0};savePG()}
@@ -501,7 +501,7 @@ $('#p-area').addEventListener('click',e=>{
  const mk=t.closest('mark.hl');if(mk&&getSelection().isCollapsed){const el=mk.closest('[data-hl]'),h=P.hl[q.id]||{},a=+mk.dataset.r;h[el.dataset.hl]=(h[el.dataset.hl]||[]).filter(r=>!(a>=r[0]&&a<r[1]));renderQ();return}
  if(t.id==='q-clr'){delete P.hl[q.id];delete P.xo[q.id];renderQ();return}
  const c=t.closest('.choice');if(c&&!c.disabled){const k=c.dataset.k;if(!pbCanAnswer(q)){pbPay('questions');return}
-   if(P.mode==='study'){clockStop();P.ans[q.id]=k;if(q.a)S.stat(q.id,okAns(q,k),k,P.timed?P.qt[q.id]:0)}else if(P.ans[q.id]===undefined)P.ans[q.id]=k;renderQ();return}
+   if(P.mode==='study'){clockStop();P.ans[q.id]=k;if(q.a)S.stat(q.id,okAns(q,k),k,P.timed?P.qt[q.id]:0);if(!GEN&&!pbOk())setTimeout(pbGate,0)}else if(P.ans[q.id]===undefined)P.ans[q.id]=k;renderQ();return}
  const pi=t.closest('.palette button');if(pi){P.i=+pi.dataset.i;renderQ();return}
  const mr=t.closest('[data-mi]');if(mr){const g=PG();g.mi=g.mi||{};const ok=mr.dataset.mi==='ok';g.mi[q.id]={ok:ok?1:0,at:Date.now()};const ks=Object.keys(g.mi);if(ks.length>1500)ks.sort((x,y)=>g.mi[x].at-g.mi[y].at).slice(0,ks.length-1500).forEach(k=>delete g.mi[k]);savePG();if(!ok&&!S.d.review['q_'+q.id])S.put('review','q_'+q.id,{k:'q',id:q.id,label:'Question: '+qLabel(q),at:Date.now()});notify(ok?'Nice. We will check you remember it next time you see this question.':'Added to Review later. We will ask you to recall it next time.');renderQ();return}
  const sb=t.closest('[data-self]');if(sb){S.stat(q.id,sb.dataset.self==='ok','self',P.timed?P.qt[q.id]:0);P.ans[q.id]='self-'+sb.dataset.self;notify('Saved to your progress.');renderQ();return}
@@ -1276,7 +1276,7 @@ function loadPatterns(){getJSON('data/patterns.json','data/patterns.js','PB_PATT
 
 // ───────── boot ─────────
 applyMode(true);renderPlaylist();fillSources();refreshCounts();route();prepFromUrl();
-{const lv=PG().vid;if(lv&&VIDEOS.some(v=>v.id===lv.id))playVideo(lv.id,lv.topic,false,false,lv.t);else playVideo(VIDEOS[0].id,TOPICS[0].id,false)}
+{const lv=PG().vid;if(lv&&VIDEOS.some(v=>v.id===lv.id))playVideo(lv.id,lv.topic,false,false,lv.t,true);else playVideo(VIDEOS[0].id,TOPICS[0].id,false,false,0,true)}
 const loadScript=src=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
 function courseMissing(){if($('#cm-note'))return;const d=document.createElement('div');d.id='cm-note';d.className='card';d.style.cssText='border:2px solid var(--red,#b42318);margin-bottom:16px';d.innerHTML='<b>The full question bank could not be loaded.</b><p class="small" style="margin-top:6px">You are the admin, so you should see all 845 questions. The site is set to keep paid files in private storage, but it could not find them there. The quickest fix is to set <code>privateContent:false</code> in config.js and upload the full site files, or finish step 7 in SUPABASE-SETUP.md (create the private bucket called course, run the step 7 SQL and upload the private course files).</p>';const m=document.querySelector('main');m&&m.prepend(d)}
 getJSON('data/bank.json','data/bank.js','PB_BANK').then(async all=>{if(all)sessionStorage.removeItem('pb.rl');if(!all){PREVIEW=(await getJSON('data/preview.json','data/preview.js','PB_PREVIEW'))||{total:0,qs:[]};all=PREVIEW.qs;[3000,8000].forEach(t=>setTimeout(()=>{if(U.admin)courseMissing()},t))}RETIRED=all.filter(q=>q.law==='old');const b=all.filter(q=>q.law!=='old');BANK=b;BYID=Object.fromEntries(all.map(q=>[q.id,q]));all.forEach(q=>(q.dups||[]).forEach(d=>{if(!BYID[d])BYID[d]=q}));QMAP=null;$('#hbadge').textContent=PREVIEW?PREVIEW.total+' questions (free preview)':b.length+' questions loaded';(PREVIEW?Promise.resolve(null):getJSON('data/predicted.json','data/predicted.js','PB_PRED')).then(pr=>{if(!pr||!pr.length)return;PRED=pr;BANK=BANK.concat(pr);pr.forEach(q=>BYID[q.id]=q);QMAP=null;$('#hbadge').textContent=BANK.length+' questions loaded';$('#s-q').textContent=BANK.length;fillSources();updCount();if(curView==='patterns')renderPatterns();rerenderData()}).catch(()=>{});if(!PREVIEW)getJSON('data/current.json',null,'PB_CUR').then(cu=>{if(!cu||!cu.length)return;CUR=cu;BANK=BANK.concat(cu);cu.forEach(q=>BYID[q.id]=q);QMAP=null;$('#hbadge').textContent=BANK.length+' questions loaded';$('#s-q').textContent=BANK.length;fillSources();updCount();if(Object.keys(QE).length)applyQEdits();rerenderData()}).catch(()=>{});fetch('data/finals.json').then(r=>r.json()).catch(()=>loadScript('data/finals.js').then(()=>window.PB_FINALS)).then(f=>{FINALS=f||[];renderFinals()}).catch(()=>{});$('#s-q').textContent=PREVIEW?PREVIEW.total:b.length;updCount();rerenderData();setTimeout(offerResume,800)}).catch(()=>{$('#hbadge').textContent='Questions could not load'});
@@ -1295,8 +1295,8 @@ function canSave(){if(U.admin)return true;if(!U.id)return false;if(!BILL.on)retu
 function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:(BILL.cur||'usd').toUpperCase()}).format(n)}catch(e){return '$'+Number(n).toFixed(2)}}
 function initBilling(db){
  try{db.doc('cfg/pages').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};PAGES=Array.isArray(d.list)?d.list.filter(p=>p&&/^[a-z0-9]{3,24}$/.test(p.id||'')):[];PAGES_IN=true;if(curView==='home')renderHome();if(curView==='profile')renderProfile();renderPlans();prepFromUrl(true);if(GEN&&isPage(curProj()))applyMode(true)},()=>{PAGES_IN=true})}catch(e){}
- try{db.doc('cfg/billing').onSnapshot(s=>{if(s.exists){const d=s.data()||{};BILL_OLD=!('pbUp' in d);BILL={...BILL,...d,...(BILL_OLD?{pbUp:200,pbUpMonths:6}:{}),...(!d.p199?{price:1.99}:{})}}renderProj();renderPlans();if(curView==='stats')renderStats()},()=>{})}catch(e){}
- if(U.id)try{db.doc('subs/'+U.id).onSnapshot(s=>{const was=[planOk(subOf(SUB,'proj')),planOk(subOf(SUB,'pb'))];SUB=s.exists?s.data():null;renderPlans();if(/[?&]paid=1/.test(location.search)){if(!was[1]&&planOk(subOf(SUB,'pb')))notify('Thank you. Your patent bar plan is on, so everything is open.');else if(!was[0]&&planOk(subOf(SUB,'proj')))notify('Thank you. Your saving plan is on, so you can save your projects now.')}renderProj();pbGate();if(PREVIEW&&pbOk()){if(sessionStorage.getItem('pb.rl')){if(U.admin)courseMissing()}else{sessionStorage.setItem('pb.rl','1');location.reload()}}},()=>{})}catch(e){}
+ try{db.doc('cfg/billing').onSnapshot(s=>{if(s.exists){const d=s.data()||{};BILL_OLD=!('pbUp' in d);BILL={...BILL,...d,...(BILL_OLD?{pbUp:300,pbUpMonths:6}:{}),...(!d.p300&&+d.pbUp===200?{pbUp:300}:{}),...(!d.p199?{price:1.99}:{})}}renderProj();renderPlans();if(typeof pbGate==='function')pbGate();if(curView==='stats')renderStats()},()=>{})}catch(e){}
+ if(U.id)try{db.doc('subs/'+U.id).onSnapshot(s=>{const was=[planOk(subOf(SUB,'proj')),planOk(subOf(SUB,'pb'))];SUB=s.exists?s.data():null;renderPlans();if(!pbLand.done){pbLand.done=1;if(!GEN&&!pbOk()&&PB_ALL.includes(curView)&&!sessionStorage.getItem('pb.sample'))go('home')}if(/[?&]paid=1/.test(location.search)){if(!was[1]&&planOk(subOf(SUB,'pb')))notify('Thank you. Your patent bar plan is on, so everything is open.');else if(!was[0]&&planOk(subOf(SUB,'proj')))notify('Thank you. Your saving plan is on, so you can save your projects now.')}renderProj();pbGate();if(PREVIEW&&pbOk()){if(sessionStorage.getItem('pb.rl')){if(U.admin)courseMissing()}else{sessionStorage.setItem('pb.rl','1');location.reload()}}},()=>{})}catch(e){}
  if(U.admin)try{db.collection('subs').onSnapshot(s=>{SUBS_ALL=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(curView==='stats')renderStats()},()=>{})}catch(e){}
  setInterval(pjAuto,60000);addEventListener('pagehide',pjAuto)}
 function wsUps(){return Object.entries(S.d.uploads).filter(([i,u])=>u&&u.gen!==false)}
@@ -1421,7 +1421,7 @@ function renderBillAdmin(){const el=$('#bl-card');if(!el||!U.admin)return;const 
  $('#bl-sum').textContent=`${cnt('proj',y=>y.sub&&planOk(y))} paying · ${cnt('proj',y=>y.status==='comp')} with free access · ${money(BILL.price)} a month · up to ${BILL.max} projects each`}
 $('#bl-save')&&($('#bl-save').onclick=$('#pb-save').onclick=async()=>{const price=Math.round(parseFloat($('#bl-price').value)*100)/100,max=parseInt($('#bl-max').value,10),cur=($('#bl-cur').value||'usd').toLowerCase().replace(/[^a-z]/g,'').slice(0,3);const pbPrice=Math.round(parseFloat($('#pb-price').value)*100)/100,pbFree=Math.max(0,parseInt($('#pb-free').value,10)||0),pbTrial=Math.min(90,Math.max(0,parseInt($('#pb-trial').value,10)||0)),pbUp=Math.max(0,Math.round((parseFloat($('#pb-up').value)||0)*100)/100),pbUpMonths=Math.min(12,Math.max(1,parseInt($('#pb-upm').value,10)||6));if(pbUp&&!(pbUp>=0.5&&pbUp<=9999)){notify('Set the starting payment between 0.50 and 9999, or 0 for none.','err');return}if(!(pbPrice>=0.5&&pbPrice<=999)){notify('Set a patent bar price between 0.50 and 999.','err');return}
  if(!(price>=0.5&&price<=999)){notify('Set a price between 0.50 and 999.','err');return}if(!(max>=1&&max<=500)){notify('Set a project limit between 1 and 500.','err');return}
- try{await S.db.doc('cfg/billing').set({on:$('#bl-on').checked,price,max,cur:cur||'usd',pbOn:$('#pb-on').checked,pbPrice,pbFree,pbTrial,pbUp,pbUpMonths,p199:true,up:Date.now()});notify('Saved. New prices apply to new subscribers; students who already pay keep their price.')}catch(e){notify('Could not save.','err')}});
+ try{await S.db.doc('cfg/billing').set({on:$('#bl-on').checked,price,max,cur:cur||'usd',pbOn:$('#pb-on').checked,pbPrice,pbFree,pbTrial,pbUp,pbUpMonths,p199:true,p300:true,up:Date.now()});notify('Saved. New prices apply to new subscribers; students who already pay keep their price.')}catch(e){notify('Could not save.','err')}});
 // Admin: give one student free access, or a price of their own, for any plan.
 let ACC_OPEN=null;
 function accPlans(){return [['pb','Patent bar prep',BILL.pbOn!==false?pbStdTxt():'Free for everyone'],['proj','Other exams plan',BILL.on?money(BILL.price)+' a month':'Free for everyone'],...PAGES.filter(p=>+p.price>=0.5).map(p=>['c_'+p.id,p.name,money(+p.price)+' a month'])]}
@@ -1443,21 +1443,27 @@ $('#st-users')&&$('#st-users').addEventListener('click',async e=>{if(!U.admin)re
 
 // ───────── patent bar plan: a free preview, then a monthly plan (price, free questions and trial set by the admin) ─────────
 
+document.addEventListener('click',e=>{if(e.target.closest('[data-home-open="pb"],[data-pf-open="pb"]'))try{sessionStorage.setItem('pb.sample','1')}catch(x){}},true);
 function pbUsed(){let n=0;for(const k in S.d.stats)if(BYID[k])n++;return n}
-function pbCanAnswer(q){if(GEN||pbOk()||!q||String(q.exam).startsWith('u:')||S.d.stats[q.id])return true;
+function pbCanAnswer(q){if(!GEN&&pbLocked()&&q&&!String(q.exam).startsWith('u:'))return false;if(GEN||pbOk()||!q||String(q.exam).startsWith('u:')||S.d.stats[q.id])return true;
  let extra=0;if(P&&P.mode!=='study')for(const k in P.ans)if(k!==q.id&&!S.d.stats[k]&&BYID[k])extra++;return pbUsed()+extra<(+BILL.pbFree||0)}
 function pbOffer(why){const A=window.PB_ACCOUNT,signed=A?A.signedIn():!!U.id,tr=+BILL.pbTrial||0,free=+BILL.pbFree||0;
  const lead={questions:`You have used your ${free} free practice questions.`,videos:'This video is part of the full course.',finals:'The timed final exams are part of the full course.',view:'This part of the site is in the full course.'}[why]||'';
  return `<h3 style="margin:0 0 6px">Unlock the full patent bar course</h3>${lead?`<p class="small" style="margin:0 0 6px"><b>${esc(lead)}</b></p>`:''}
  <p class="small" style="margin:0 0 10px">${esc(pbPriceTxt())}${tr?`, after a ${tr}-day free trial`:''}. You get every topic and emphasis video, all ${PREVIEW?PREVIEW.total:(BANK.filter(q=>q.exam!=='pred'&&q.exam!=='adm'&&q.exam!=='cur26').length||779)} past exam questions with plain-English explanations, the predicted questions, four timed final exams, flashcards and the original exam PDFs. Cancel any time.</p>
  <div class="row">${!A||!A.checkout?'<span class="small">Payments open on the site\'s own web address. In this preview, the admin can give you access.</span>':`<button class="btn btn-blue" data-pbsub="1">${signed?(tr?`Start my ${tr}-day free trial`:pbBuyTxt()):'Sign in to subscribe'}</button><span class="small muted">Secure card payment through Stripe.</span>`}</div>
- ${free&&why!=='questions'?`<p class="small muted" style="margin-top:8px">Not sure yet? Try ${free} practice questions and the first topic video free.</p>`:''}`}
+ ${free&&why!=='questions'&&!pbLocked()?`<p class="small muted" style="margin-top:8px">Not sure yet? Try ${free} practice questions and the first topic video free.</p>`:''}`}
 function pbPay(why){let m=$('#pbpay');if(!m){m=document.createElement('div');m.id='pbpay';m.className='pbpay';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Unlock the full course');document.body.appendChild(m);
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-pbx]'))m.hidden=true})}
  m.innerHTML=`<div class="card pbpay-c">${pbOffer(why)}<div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-pbx="1">Not now</button></div></div>`;m.hidden=false}
-function pbGate(){const lock=!GEN&&!pbOk();['patterns','exams','flash'].forEach(v=>{const sec=$('#v-'+v);if(!sec)return;sec.classList.toggle('locked',lock);let c=sec.querySelector(':scope>.lockcard');
+// pbLocked: with cfg/billing pbLock:true the whole patent bar course stays shut until the student pays (or the admin gives free access).
+// Otherwise (the default) unpaid students get the free sample: pbFree questions and the first video.
+function pbLocked(){return !GEN&&!pbOk()&&BILL.pbLock===true}
+function pbGate(){const full=pbLocked(),part=!GEN&&!pbOk();PB_ALL.forEach(v=>{const sec=$('#v-'+v);if(!sec)return;const lock=full||(part&&['patterns','exams','flash'].includes(v));sec.classList.toggle('locked',lock);let sb=sec.querySelector(':scope>.pbsample');const smp=part&&!lock;
+  if(smp){if(!sb){sb=document.createElement('div');sb.className='pbsample';const h=sec.querySelector(':scope>h2');h?h.after(sb):sec.prepend(sb)}const left=Math.max(0,(+BILL.pbFree||0)-pbUsed());sb.innerHTML=`<span><b>Free sample.</b> ${left} of ${+BILL.pbFree||0} free practice questions left, plus the first topic video. The rest of the course opens when you subscribe: ${esc(pbPriceTxt())}.</span><button class="btn btn-blue btn-sm" data-pbsub="1">${esc(window.PB_ACCOUNT&&window.PB_ACCOUNT.signedIn&&!window.PB_ACCOUNT.signedIn()?'Sign in to subscribe':pbBuyTxt())}</button>`}else if(sb)sb.remove();
+  let c=sec.querySelector(':scope>.lockcard');
   if(lock){if(!c){c=document.createElement('div');c.className='card lockcard';const h=sec.querySelector(':scope>h2');h?h.after(c):sec.prepend(c)}c.innerHTML=pbOffer('view')}else if(c)c.remove()});
- const nb=$('#pb-lockpill');if(nb)nb.hidden=!lock}
+ const nb=$('#pb-lockpill');if(nb)nb.hidden=!(full||part)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pbsub]');if(b)pjCheckout('checkout','pb')});
 pbGate();
 

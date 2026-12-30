@@ -1,8 +1,14 @@
-Copyright notice and new tour video
+Free sample and sign-in fix
 
-Upload these to your site repository on GitHub, keeping the folders:
-  index.html                                (adds the copyright notice at the bottom of every page)
-  videos/how-to-use-this-site.mp4           (new 5-minute tour: Find it in the MPEP, the current-law set, 895 questions, the copyright notice)
-  captions/how-to-use-this-site.txt         (captions for the new tour)
+Upload these two files to your site repository on GitHub, replacing the old ones:
+  app.js
+  index.html
 
-app.js, backend.js and config.js did not change. Nothing changes in Supabase storage.
+What changes:
+- The "Unlock the full patent bar course" box no longer pops up when the site opens. It shows only when a student
+  without a plan tries something paid: a 21st question, a video after the first one, the final exams, and so on.
+- A student who signs in without a plan now lands on the Home page, with the price, instead of inside the course.
+  If they press Open on Patent bar prep they get the free sample (20 questions and the first video), with a bar
+  at the top showing how many free questions are left and a button to subscribe.
+
+backend.js, config.js and the tour video did not change. Nothing changes in Supabase.
