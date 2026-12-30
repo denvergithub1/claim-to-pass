@@ -140,7 +140,15 @@ document.addEventListener('click',e=>{const a=e.target.closest('#hdr-acct [data-
 // monthly saving plan: the server functions in supabase/functions open Stripe's own payment pages
 async function payPage(name,plan){await ready;if(!sb)throw new Error('offline');if(!session){openBox('in');return}
   const {data,error}=await sb.functions.invoke(name,{body:{back:location.origin+location.pathname,plan:/^(pb|proj|c_[a-z0-9]{3,24})$/.test(String(plan))?plan:'proj'}});
-  if(error||!data||!/^https:\/\//.test(data.url||''))throw error||new Error('no payment page');location.href=data.url}
+  if(error){throw new Error(await fnWhy(error,name))}
+  if(!data||!/^https:\/\//.test(data.url||''))throw new Error((data&&data.error)||'the payment service sent no payment page');location.href=data.url}
+// The real reason a server function failed, in words the admin can act on.
+async function fnWhy(error,name){let st=0,body=null;try{const r=error.context;st=r&&r.status||0;body=r&&typeof r.json==='function'?await r.clone().json().catch(()=>null):null}catch(e){}
+  const m=(body&&(body.error||body.message||body.msg))||'';
+  if(st===404&&/not.?found/i.test(m+String(body&&body.code)))return `the "${name}" function is not deployed in Supabase under that exact name`;
+  if(error.name==='FunctionsFetchError'||/Failed to send a request/i.test(error.message||''))return `the "${name}" function could not be reached (not deployed, or blocked)`;
+  if(st===401&&!m)return 'your sign-in was not accepted; sign out and in again';
+  return m||error.message||'unknown error'}
 window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
   deleteUser:async uid=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.functions.invoke('admin-delete-user',{body:{uid}});if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||error.message||'Could not delete.')}return data}};
 const boot=()=>ready.then(()=>{if(!sb)return;side();if(!session&&CFG.requireSignIn)openBox('in')});
