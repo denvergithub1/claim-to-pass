@@ -150,7 +150,7 @@ async function fnWhy(error,name){let st=0,body=null;try{const r=error.context;st
   if(st===401&&!m)return 'your sign-in was not accepted; sign out and in again';
   return m||error.message||'unknown error'}
 window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
-  deleteUser:async uid=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.functions.invoke('admin-delete-user',{body:{uid}});if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||error.message||'Could not delete.')}return data}};
+  deleteUser:async uid=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.functions.invoke('admin-delete-user',{body:{uid}});if(error)throw new Error('Could not delete: '+await fnWhy(error,'admin-delete-user')+'.');if(!data||!data.ok)throw new Error('Could not delete: '+((data&&data.error)||'the delete function gave no answer')+'.');return data}};
 const boot=()=>ready.then(()=>{if(!sb)return;side();if(!session&&CFG.requireSignIn)openBox('in')});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();

@@ -87,13 +87,15 @@ function mergeProg(r,l){if(!l||typeof l!=='object')return null;const m={...r};le
   else if(k!=='sess'&&k!=='watched'&&k!=='days'&&typeof v==='object'&&v&&typeof rv==='object'&&!Array.isArray(v)){const u={...v,...rv};if(Object.keys(u).length>Object.keys(rv).length){m[k]=u;ch=true}}}
  return ch?m:null}
 async function initSync(){
- if(!window.claude||!claude.use)return;
+ const known=()=>{if(!U.known){U.known=true;if(ADMIN_V.includes(curView))route()}};
+ if(!window.claude||!claude.use){known();return}
  claude.use('tts').then(t=>{NAR.t=t}).catch(()=>{});
  try{
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   U.user=user;
   if(user){try{U.owner=!!(await user.isOwner());U.admin=U.owner||!!(await user.canEdit())}catch(e){}
     if(U.admin){document.body.classList.add('is-admin');$('#nav-admin').hidden=false;$('#nav-stats').hidden=false;$('#nav-qedit').hidden=false;initAdmin(db);initStats(db)} }
+  known();
   if(db)initQEdits(db);
   if(!db||!user)return;
   const id=await user.id(); if(!id)return;
@@ -107,24 +109,29 @@ async function initSync(){
    const remote=Object.fromEntries(KINDS.map(k=>[k,{}]));
    snap.docs.forEach(d=>{const x=d.data();if(!x||!remote[x.kind])return;if(x.kind==='stats')remote.stats=x.item||{};else remote[x.kind][d.id.slice(2)]=x.item});
    if(first){first=false;S.firstBusy=true;let moved=0;clearTimeout(tm);S.synced=true;
+     // the admin cleared this account's work: forget this browser's copy instead of sending it back up
+     {const rd=snap.docs.find(d=>d.id==='reset'),rt=rd&&rd.data()&&+rd.data().at||0;if(rt>(+S.d._reset||0)){S.d=Object.fromEntries(KINDS.map(k=>[k,{}]));S.d._owner=S.uid;S.d._reset=rt;S.saveLocal()}}
      // first contact: copy anything saved only in this browser up to the account
      for(const k of KINDS.filter(k=>k!=='stats'))for(const [i,o] of Object.entries(S.d[k])){const m=k==='prog'&&remote[k][i]?mergeProg(remote[k][i],o):null;if(m===null&&remote[k][i])continue;remote[k][i]=m||o;if(k!=='prog')moved++;try{await S.col().doc(k[0]+'_'+i).set({kind:k,item:remote[k][i]})}catch(e){syncFail(e);S.firstBusy=false;return}}
      for(const [q,s] of Object.entries(S.d.stats)){const r=remote.stats[q];if(!r||(s.c||0)+(s.w||0)>(r.c||0)+(r.w||0)){remote.stats[q]=s;moved++}}
      if(Object.keys(remote.stats).length)S.col().doc('stats').set({kind:'stats',item:remote.stats}).catch(syncFail);
      $('#sync-st').textContent=window.PB_ACCOUNT?'Your account, on every device':'Your Claude account, on every device';setTimeout(pubStats,1500);S.firstBusy=false;if(moved)setTimeout(()=>notify('Your progress from this browser was added to your account.'),800)}
    for(const k of Object.keys(S.pend)){const [kind,id]=k.split('|');if(S.d[kind]&&S.d[kind][id])remote[kind][id]=S.d[kind][id]}
-   remote._owner=S.uid;S.d=remote;S.saveLocal();refreshCounts();applyMode(true);rerenderData();prepFromUrl(true);
+   remote._owner=S.uid;remote._reset=S.d._reset;S.d=remote;S.saveLocal();refreshCounts();applyMode(true);rerenderData();prepFromUrl(true);
   },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser'});
- }catch(e){}
+ }catch(e){}finally{known()}
 }
-const U={user:null,id:null,owner:false,admin:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:30,pbFree:20,pbTrial:0,pbUp:300,pbUpMonths:6},SUB=null,BILL_OLD=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
+const U={user:null,id:null,owner:false,admin:false,known:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:30,pbFree:20,pbTrial:0,pbUp:300,pbUpMonths:6},SUB=null,BILL_OLD=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
 const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','topics','videos','patterns','practice','flash','exams','notes','review'],pbLand={};
 
 
 // ───────── routing ─────────
 const VIEWS=['myvids','home','preps','profile','qedit','patterns','flash','faq','stats','start','topics','videos','practice','exams','notes','review','upload','mpep','admin'];
 let curView='start';
-function route(){let v=(location.hash||(PREP_AT_LOAD&&!PREP_URL_DONE?'#start':'#home')).slice(1);if(!VIEWS.includes(v))v='home';curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
+const ADMIN_V=['stats','admin','qedit'];
+function route(){let v=(location.hash||(PREP_AT_LOAD&&!PREP_URL_DONE?'#start':'#home')).slice(1);if(!VIEWS.includes(v))v='home';
+ // admin pages never show to anyone else, not even their empty frame (the data itself is protected by the database rules)
+ if(ADMIN_V.includes(v)&&!U.admin){if(!U.known){curView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));return}v='home';try{history.replaceState(null,'','#home')}catch(e){}}curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='v-'+v));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));document.querySelectorAll('#tabbar [data-tv]').forEach(a=>a.classList.toggle('active',a.dataset.tv===v));sideMenu(false);
  if(v!=='practice'&&QH_Q)qhClose();if(v==='qedit'){qeHome();$('#qe-t').innerHTML='<option value="all">All topics</option>'+TOPICS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderQEdit()}if(v==='notes')renderNotes();if(v==='review')renderReview();if(v==='start')renderProgress();if(v==='upload')renderUploads();if(v==='preps')renderProj();if(v==='profile')renderProfile();if(v==='home'){renderHome();const ht=$('#home-tour');if(ht&&!ht.dataset.w){ht.dataset.w=1;ht.addEventListener('toggle',()=>{if(ht.open&&!$('#howto-home').src)loadInto($('#howto-home'),'how-to-use-this-site',$('#howto-home-st'),false)})}}if(v==='myvids')renderMyVids();if(v==='practice')updCount();if(v==='topics')renderTopics();if(v==='stats')renderStats();if(v==='flash')renderFlash();if(v==='patterns')renderPatterns();if(v==='start'){renderResume();renderPlans()}if(v==='practice'&&!P)renderResume();if(v==='faq'&&!$('#howto').src)loadInto($('#howto'),'how-to-use-this-site',$('#howto-st'),false);
@@ -961,9 +968,10 @@ document.addEventListener('click',async e=>{if(!U.admin)return;let b;
  if(b=e.target.closest('[data-uvclear]')){uvConfirm('clear',b.dataset.uvclear);return}
  if(e.target.closest('[data-uvno]')){$('#uv-confirm').innerHTML='';return}
  if(!(b=e.target.closest('[data-uvgo]')))return;const uid=b.dataset.uid,kind=b.dataset.uvgo;b.disabled=true;
- if(kind==='clear'){try{const ids=JSON.parse($('#uview').dataset.ids||'[]').filter(i=>i!=='profile');for(const i of ids)await S.db.doc('data/users/'+uid+'/'+i).delete();
+ if(kind==='clear'){try{const ids=JSON.parse($('#uview').dataset.ids||'[]').filter(i=>i!=='profile'&&i!=='reset');await S.db.doc('data/users/'+uid+'/reset').set({kind:'reset',at:Date.now()});for(const i of ids)await S.db.doc('data/users/'+uid+'/'+i).delete();
+   const left=(await uvRead(uid)).ids.filter(i=>i!=='profile'&&i!=='reset');if(left.length){b.disabled=false;$('#uv-confirm').innerHTML=`<div class="notice" style="margin-top:12px"><b>Their work was not removed.</b> The database kept ${left.length} of their saved items, so it is not letting the admin delete other students' rows. In Supabase, open SQL Editor and run supabase-setup.sql again, then try once more.</div>`;return}
    const u=statsAll.find(x=>x.uid===uid);if(u)try{await S.db.doc('stats/'+uid).set({...Object.fromEntries(Object.entries(u).filter(([k])=>k!=='uid')),c:0,w:0,by:{},last:0,up:Date.now()})}catch(x){}
-   notify('Cleared.');uvOpen(uid)}catch(err){b.disabled=false;notify('Could not clear their saved work.','err')}return}
+   notify('Cleared. If they have the site open, it starts fresh on their next visit.');uvOpen(uid)}catch(err){b.disabled=false;notify('Could not clear their saved work: '+((err&&(err.message||err.details))||'the database refused')+'.','err')}return}
  if(!window.PB_ACCOUNT||!PB_ACCOUNT.deleteUser){b.disabled=false;notify('Deleting a student works on your own site, where sign-in runs through Supabase.','err');return}
  try{const r=await PB_ACCOUNT.deleteUser(uid);statsAll=statsAll.filter(x=>x.uid!==uid);delete SUBS_ALL[uid];$('#uview').hidden=true;renderStats();notify(r&&r.cancelled?'Deleted. Their plan was cancelled in Stripe.':'Deleted.')}
  catch(err){b.disabled=false;notify(err.message||'Could not delete this student.','err')}});
