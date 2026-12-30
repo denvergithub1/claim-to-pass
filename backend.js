@@ -20,7 +20,7 @@ const ready=new Promise(res=>{
       sb.auth.onAuthStateChange((ev,ses)=>{
         if(ev==='PASSWORD_RECOVERY'){session=ses;openBox('newpw');return}
         const was=session&&session.user&&session.user.id,now=ses&&ses.user&&ses.user.id;session=ses;
-        if(was!==now&&(ev==='SIGNED_IN'||ev==='SIGNED_OUT'))location.reload();
+        if(was!==now&&(ev==='SIGNED_IN'||ev==='SIGNED_OUT')){if(ev==='SIGNED_OUT')try{localStorage.removeItem('pbsc.v1');sessionStorage.removeItem('pb.sample')}catch(e){}location.reload()}
       });
     }catch(e){console.warn('Supabase did not start',e)}res()};
   s.onerror=()=>{console.warn('vendor/supabase.js did not load');res()};
@@ -141,7 +141,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('#hdr-acct [data-
 async function payPage(name,plan){await ready;if(!sb)throw new Error('offline');if(!session){openBox('in');return}
   const {data,error}=await sb.functions.invoke(name,{body:{back:location.origin+location.pathname,plan:/^(pb|proj|c_[a-z0-9]{3,24})$/.test(String(plan))?plan:'proj'}});
   if(error||!data||!/^https:\/\//.test(data.url||''))throw error||new Error('no payment page');location.href=data.url}
-window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan)};
+window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
+  deleteUser:async uid=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.functions.invoke('admin-delete-user',{body:{uid}});if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw new Error(m||error.message||'Could not delete.')}return data}};
 const boot=()=>ready.then(()=>{if(!sb)return;side();if(!session&&CFG.requireSignIn)openBox('in')});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
