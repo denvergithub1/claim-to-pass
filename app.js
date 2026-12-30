@@ -121,7 +121,7 @@ async function initSync(){
   },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser'});
  }catch(e){}finally{known()}
 }
-const U={user:null,id:null,owner:false,admin:false,known:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:30,pbFree:20,pbTrial:0,pbUp:300,pbUpMonths:6},SUB=null,BILL_OLD=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
+const U={user:null,id:null,owner:false,admin:false,known:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:50,pbFree:20,pbTrial:0,pbUp:280,pbUpMonths:6},SUB=null,BILL_OLD=false,BILL_IN=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
 const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','topics','videos','patterns','practice','flash','exams','notes','review'],pbLand={};
 
 
@@ -1350,7 +1350,7 @@ function canSave(){if(U.admin)return true;if(!U.id)return false;if(!BILL.on)retu
 function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:(BILL.cur||'usd').toUpperCase()}).format(n)}catch(e){return '$'+Number(n).toFixed(2)}}
 function initBilling(db){
  try{db.doc('cfg/pages').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};PAGES=Array.isArray(d.list)?d.list.filter(p=>p&&/^[a-z0-9]{3,24}$/.test(p.id||'')):[];PAGES_IN=true;if(curView==='home')renderHome();if(curView==='profile')renderProfile();renderPlans();prepFromUrl(true);if(GEN&&isPage(curProj()))applyMode(true)},()=>{PAGES_IN=true})}catch(e){}
- try{db.doc('cfg/billing').onSnapshot(s=>{if(s.exists){const d=s.data()||{};BILL_OLD=!('pbUp' in d);BILL={...BILL,...d,...(BILL_OLD?{pbUp:300,pbUpMonths:6}:{}),...(!d.p300&&+d.pbUp===200?{pbUp:300}:{}),...(!d.p199?{price:1.99}:{})}}resample();renderProj();renderPlans();if(typeof pbGate==='function')pbGate();if(curView==='stats')renderStats()},()=>{})}catch(e){}
+ try{db.doc('cfg/billing').onSnapshot(s=>{BILL_IN=true;if(s.exists){const d=s.data()||{};BILL_OLD=!('pbUp' in d);BILL={...BILL,...d,...(BILL_OLD?{pbUp:280,pbUpMonths:6}:{}),...(!d.p199?{price:1.99}:{})}}resample();renderProj();renderPlans();if(typeof pbGate==='function')pbGate();if(curView==='stats')renderStats()},()=>{})}catch(e){}
  if(U.id)try{db.doc('subs/'+U.id).onSnapshot(s=>{const was=[planOk(subOf(SUB,'proj')),planOk(subOf(SUB,'pb'))];SUB=s.exists?s.data():null;renderPlans();if(!pbLand.done){pbLand.done=1;if(!GEN&&!pbOk()&&PB_ALL.includes(curView)&&!sessionStorage.getItem('pb.sample'))go('home')}if(/[?&]paid=1/.test(location.search)){if(!was[1]&&planOk(subOf(SUB,'pb')))notify('Thank you. Your patent bar plan is on, so everything is open.');else if(!was[0]&&planOk(subOf(SUB,'proj')))notify('Thank you. Your saving plan is on, so you can save your projects now.')}renderProj();pbGate();if(PREVIEW&&pbOk()){if(sessionStorage.getItem('pb.rl')){if(U.admin)courseMissing()}else{sessionStorage.setItem('pb.rl','1');location.reload()}}},()=>{})}catch(e){}
  if(U.admin)try{db.collection('subs').onSnapshot(s=>{SUBS_ALL=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(curView==='stats')renderStats()},()=>{})}catch(e){}
  setInterval(pjAuto,60000);addEventListener('pagehide',pjAuto)}
@@ -1407,8 +1407,8 @@ function planState(plan){const s=subOf(SUB,plan);if(!s)return {ok:false,txt:'Not
  if(s.status==='past_due')return {ok:true,txt:'Payment due. Please update your card.',sub:s};
  return {ok:true,txt:(s.cancel?'Active until ':'Active, renews ')+until,sub:s}}
 function pbUpOn(){return (+BILL.pbUp||0)>=0.5}function pbUpM(){return Math.min(12,Math.max(1,parseInt(BILL.pbUpMonths,10)||6))}
-function pbPriceTxt(){if(myPr('pb'))return money(myPr('pb'))+' a month, your price';return pbUpOn()?`${money(BILL.pbUp)} for the first ${pbUpM()} months, then ${money(BILL.pbPrice)} a month`:`${money(BILL.pbPrice)} a month`}
-function pbBuyTxt(){if(myPr('pb'))return 'Subscribe for '+money(myPr('pb'))+' a month';return pbUpOn()?`Start for ${money(BILL.pbUp)}`:`Subscribe for ${money(BILL.pbPrice)} a month`}
+function pbPriceTxt(){if(!BILL_IN)return 'Price loading…';if(myPr('pb'))return money(myPr('pb'))+' a month, your price';return pbUpOn()?`${money(BILL.pbUp)} for the first ${pbUpM()} months, then ${money(BILL.pbPrice)} a month`:`${money(BILL.pbPrice)} a month`}
+function pbBuyTxt(){if(!BILL_IN)return 'Subscribe';if(myPr('pb'))return 'Subscribe for '+money(myPr('pb'))+' a month';return pbUpOn()?`Start for ${money(BILL.pbUp)}`:`Subscribe for ${money(BILL.pbPrice)} a month`}
 function renderPlans(){['#plans','#pf-plans'].forEach(x=>{const el=$(x);if(el)renderPlansIn(el,x==='#plans')})}
 function renderPlansIn(el,pbOnly){
  const rows=[];if(BILL.pbOn!==false)rows.push(['pb','Patent bar plan',null,'All topic videos, every practice question, past exams, predicted questions, flashcards and the four final exams.'+(BILL.pbTrial>0?` Starts with a ${BILL.pbTrial}-day free trial.`:'')]);
