@@ -1552,3 +1552,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pbsub]');i
 pbGate();
 
 }
+
+// Install as an app: Android and desktop Chrome/Edge show their own install prompt;
+// iPhone and iPad need Share, then Add to Home Screen, so we show those steps.
+(function(){
+ const q=s=>document.querySelector(s),qa=s=>document.querySelectorAll(s);
+ const ua=navigator.userAgent||'';
+ const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ let ask=null;
+ const show=()=>{const on=!standalone()&&(!!ask||ios);qa('[data-install]').forEach(b=>b.hidden=!on&&b.id==='um-app');const c=q('#app-card');if(c)c.hidden=!on};
+ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.href))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show()});
+ addEventListener('appinstalled',()=>{ask=null;show();const c=q('#ins-box');if(c)c.hidden=true});
+ function box(html){let m=q('#ins-box');if(!m){m=document.createElement('div');m.id='ins-box';m.className='pbpay';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Install the app');document.body.appendChild(m);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-ins-close]'))m.hidden=true});addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true})}
+  m.innerHTML='<div class="card pbpay-c"><h3 style="margin:0 0 6px">Install Claim to Pass</h3>'+html+'<div style="text-align:right"><button type="button" class="btn" data-ins-close>Got it</button></div></div>';m.hidden=false;const b=m.querySelector('[data-ins-close]');b&&b.focus()}
+ const share='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-install]');if(!b)return;const l=q('#um-list');if(l)l.hidden=true;
+  if(ask){const a=ask;ask=null;a.prompt();try{await a.userChoice}catch(_){}show();return}
+  if(ios){box('<ol class="ins-steps"><li>Open this site in <b>Safari</b>.</li><li>Tap the <b>Share</b> button '+share+' at the bottom (or top) of the screen.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">Claim to Pass then opens from its own icon, full screen, and you stay signed in.</p>');return}
+  box('<p>Open your browser menu (⋮ or ⋯) and choose <b>Install app</b> or <b>Add to Home screen</b>. On Android, use Chrome; on a computer, use Chrome or Edge.</p>')});
+ show();matchMedia('(display-mode: standalone)').addEventListener?.('change',show);
+})();
