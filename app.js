@@ -1561,7 +1561,8 @@ pbGate();
  const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  let ask=null;
- const show=()=>{const on=!standalone()&&(!!ask||ios);qa('[data-install]').forEach(b=>b.hidden=!on&&b.id==='um-app');const c=q('#app-card');if(c)c.hidden=!on};
+ // always offered (the browser's own prompt only comes some of the time); hidden only inside the installed app
+ const show=()=>{const on=!standalone();qa('[data-install]').forEach(b=>{if(b.id==='um-app')b.hidden=!on});const c=q('#app-card');if(c)c.hidden=!on};
  if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.href))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show()});
  addEventListener('appinstalled',()=>{ask=null;show();const c=q('#ins-box');if(c)c.hidden=true});
@@ -1572,6 +1573,14 @@ pbGate();
  document.addEventListener('click',async e=>{const b=e.target.closest('[data-install]');if(!b)return;const l=q('#um-list');if(l)l.hidden=true;
   if(ask){const a=ask;ask=null;a.prompt();try{await a.userChoice}catch(_){}show();return}
   if(ios){box('<ol class="ins-steps"><li>Open this site in <b>Safari</b>.</li><li>Tap the <b>Share</b> button '+share+' at the bottom (or top) of the screen.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">Claim to Pass then opens from its own icon, full screen, and you stay signed in.</p>');return}
-  box('<p>Open your browser menu (⋮ or ⋯) and choose <b>Install app</b> or <b>Add to Home screen</b>. On Android, use Chrome; on a computer, use Chrome or Edge.</p>')});
+  const and=/Android/.test(ua),sam=/SamsungBrowser/.test(ua),ff=/Firefox|FxiOS/.test(ua),edge=/Edg\//.test(ua),mac=/Macintosh/.test(ua)&&!/Chrome|Chromium|Edg\//.test(ua);
+  const how=and?(sam?'<li>Tap the menu <b>☰</b> at the bottom right.</li><li>Tap <b>Add page to</b>, then <b>Home screen</b>.</li>'
+   :ff?'<li>Tap the menu <b>⋮</b>.</li><li>Tap <b>Install</b> (or <b>Add to Home screen</b>).</li>'
+   :'<li>Tap the menu <b>⋮</b> at the top right of Chrome.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</li>')
+   :mac?'<li>In Safari, open the <b>File</b> menu (or the Share button).</li><li>Choose <b>Add to Dock</b>.</li>'
+   :ff?'<li>Firefox on a computer can\'t install sites as apps. Open this site in <b>Chrome</b> or <b>Edge</b> and press this button again.</li>'
+   :edge?'<li>Click the menu <b>⋯</b> at the top right of Edge.</li><li>Choose <b>Apps</b>, then <b>Install this site as an app</b>.</li>'
+   :'<li>Click the install icon at the right end of the address bar, or open the menu <b>⋮</b>.</li><li>Choose <b>Cast, save and share</b>, then <b>Install page as app</b> (or <b>Install Claim to Pass</b>).</li>';
+  box('<ol class="ins-steps">'+how+'</ol><p class="small muted">Already installed? Open Claim to Pass from your home screen or apps list.</p>')});
  show();matchMedia('(display-mode: standalone)').addEventListener?.('change',show);
 })();
