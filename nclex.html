@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Claim to Pass: NCLEX-RN Prep</title>
-<meta name="description" content="NCLEX-RN practice: 550 original questions, case studies, 3 practice exams, short videos and flashcards for the 2026 test plan.">
+<meta name="description" content="NCLEX-RN practice: 550 original questions, case studies, 3 practice exams, short videos and flashcards. Follows the current NCLEX-RN test plan (April 2026 to March 2029).">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#182a40">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -278,6 +278,13 @@ body:not(.up) .needs{display:none!important}.vitem .pill{margin-right:4px}
 @media(prefers-reduced-motion:reduce){aside#side{transition:none!important}}
 .trow .n{background:none;border:0;box-shadow:none;padding:0;color:var(--muted);border-radius:0}
 @media(max-width:600px){.stat b{font-size:23px;white-space:nowrap}}
+.q-edbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.wr-l{font-size:16px;line-height:1.5}.wr-l+.wr-l{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}.hbtn{min-height:36px}
+.ngrp{font-size:12px;font-weight:700;color:var(--muted);padding:14px 14px 4px}.ev-tabs{margin-top:14px}
+.ed-i{padding:12px 0;border-bottom:1px solid var(--border)}.ed-h{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.ed-h .btn{flex:none}.ed-c textarea{margin:6px 0}
+.ef{padding:6px 0;scroll-margin-top:80px}.ef h3{margin:0}.ef .f{margin-top:14px}.ef textarea,.ef input[type=text],.ed-i textarea,.ed-i input[type=text]{width:100%;resize:vertical}.ef .toolbar input[type=text]{min-width:120px}.ef-r{display:flex;gap:10px;align-items:center;margin:6px 0}.ef-r textarea{flex:1;min-height:44px}.ef-r input{width:20px;height:20px;flex:none;accent-color:var(--accent)}.ef-r select{width:auto;max-width:45%;flex:none}#ef-err,#ac-err{color:var(--red);font-weight:600;min-height:1.4em;margin:8px 0}
+.sv-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-top:14px}.sv-k b{font:600 30px Lora,serif}
+#ef{scroll-margin-top:80px}
+@media(max-width:700px){.sv-t,.sv-t tbody,.sv-t tr,.sv-t td{display:block;width:auto}.sv-t thead{display:none}.sv-t tr{border-bottom:1px solid var(--border);padding:8px 0}.sv-t td{border:0;padding:5px 12px}.sv-t td[data-l]::before{content:attr(data-l);display:inline-block;width:120px;color:var(--muted);font-size:13px}}
 </style>
 </head>
 <body>
@@ -286,7 +293,7 @@ body:not(.up) .needs{display:none!important}.vitem .pill{margin-right:4px}
 <aside id="side"><nav id="nav" class="needs" aria-label="NCLEX-RN sections"></nav><div class="side-extra small muted" style="padding:14px 8px 4px"><span id="sync-st"></span></div></aside>
 <main>
 <div id="wait"><div class="empty">Loading…</div></div>
-<section class="view" id="v-start"></section><section class="view" id="v-guide"></section><section class="view" id="v-videos"></section><section class="view" id="v-practice"></section><section class="view" id="v-cases"></section><section class="view" id="v-exams"></section><section class="view" id="v-cards"></section><section class="view" id="v-notes"></section><section class="view" id="v-review"></section><section class="view" id="v-links"></section><section class="view" id="v-run"></section>
+<section class="view" id="v-start"></section><section class="view" id="v-guide"></section><section class="view" id="v-videos"></section><section class="view" id="v-practice"></section><section class="view" id="v-cases"></section><section class="view" id="v-exams"></section><section class="view" id="v-cards"></section><section class="view" id="v-notes"></section><section class="view" id="v-review"></section><section class="view" id="v-links"></section><section class="view" id="v-run"></section><section class="view" id="v-edit"></section><section class="view" id="v-stats"></section>
 <footer class="site-foot" role="contentinfo"><p>© 2026 Claim to Pass. All rights reserved.</p><p>Claim to Pass is not affiliated with or endorsed by the National Council of State Boards of Nursing (NCSBN). NCLEX-RN is a trademark of NCSBN. Every question, case study, explanation, flashcard and video here was written for this site. None are real NCLEX questions.</p><p>This page is for exam study only. It is not medical advice. At work, follow your employer's policies, your state's nursing rules and current guidelines.</p></footer>
 </main></div>
 <nav class="tabbar needs" aria-label="Quick links"><a href="#start"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</a><a href="#practice"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/></svg>Practice</a><a href="#videos"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</a><a href="#exams"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg>Exams</a><button type="button" id="menu-b" aria-expanded="false" aria-controls="side"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></nav>
@@ -296,6 +303,6 @@ body:not(.up) .needs{display:none!important}.vitem .pill{margin-right:4px}
 <script src="config.js"></script>
 <script>window.PB_CONFIG=window.PB_CONFIG||{};PB_CONFIG.contentBucket='nclex';PB_CONFIG.privateContent=true</script>
 <script src="backend.js"></script>
-<script src="nclex.js?v=20261231e"></script>
+<script src="nclex.js?v=20261231f"></script>
 </body>
 </html>

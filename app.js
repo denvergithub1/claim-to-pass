@@ -803,7 +803,7 @@ let pubBusy=false;
 async function pubStats(){if(!S.db||!U.id||pubBusy)return;pubBusy=true;
  const by={},miss={};let c=0,w=0,last=0;
  for(const [qid,x] of Object.entries(S.d.stats)){const q=BYID[qid];if(!q)continue;const t=q.t;by[t]=by[t]||{c:0,w:0};by[t].c+=x.c;by[t].w+=x.w;c+=x.c;w+=x.w;if(x.w)miss[qid]=x.w;last=Math.max(last,x.t||0)}
- try{await S.db.doc('stats/'+U.id).set({name:ME.name||'',c,w,by,miss,last,up:Date.now()})}catch(e){}pubBusy=false}
+ try{const ref=S.db.doc('stats/'+U.id),old=await ref.get(),nx=old.exists&&old.data().nx;await ref.set({name:ME.name||'',c,w,by,miss,last,up:Date.now(),...(nx?{nx}:{})})}catch(e){}pubBusy=false}
 
 // ───────── admin question editing (shared with every student) ─────────
 // Edits live in cfg/qe_<id>, added questions in cfg/qa_<id>. Admin writes; everyone reads.
@@ -934,7 +934,7 @@ let statsAll=[];
 function initStats(db){try{db.collection('stats').onSnapshot(s=>{statsAll=s.docs.map(d=>({uid:d.id,...d.data()}));if(curView==='stats')renderStats()},()=>{})}catch(e){}}
 $('#st-search')&&$('#st-search').addEventListener('input',()=>renderStats());
 const TRF={days:30,at:0,data:null,err:''};
-const TVN={home:'Home',start:'Start here',topics:'Study topics',videos:'Topic videos',patterns:'Exam patterns',practice:'Practice questions',flash:'Flashcards',exams:'Exam PDFs',notes:'My notes',review:'Review later',upload:'Upload an exam',preps:'My exam preps',profile:'Profile',mpep:'MPEP and updates',faq:'Help and FAQ',myvids:'My videos',signin:'Sign-in screen'};
+const TVN={home:'Home',start:'Start here',topics:'Study topics',videos:'Topic videos',patterns:'Exam patterns',practice:'Practice questions',flash:'Flashcards',exams:'Exam PDFs',notes:'My notes',review:'Review later',upload:'Upload an exam',preps:'My exam preps',profile:'Profile',mpep:'MPEP and updates',faq:'Help and FAQ',myvids:'My videos',signin:'Sign-in screen',...Object.fromEntries(Object.entries({start:'Start',guide:'Study guide',videos:'Videos',practice:'Practice',cases:'Case studies',exams:'Practice exams',cards:'Flashcards',notes:'Notes',review:'Review later',links:'Official links'}).map(([k,v])=>['nclex'+k,'NCLEX-RN: '+v]))};
 async function renderTraffic(force){const el=$('#st-traffic');if(!el)return;
  if(!window.PB_ACCOUNT||!PB_ACCOUNT.traffic){el.innerHTML='<h3>Site traffic</h3><p class="small muted">Traffic is counted on your own site (claimtopass.com), where sign-in runs through Supabase.</p>';return}
  if(!force&&TRF.data&&Date.now()-TRF.at<60000){drawTraffic();return}
@@ -999,7 +999,7 @@ document.addEventListener('click',async e=>{if(!U.admin)return;let b;
  if(!(b=e.target.closest('[data-uvgo]')))return;const uid=b.dataset.uid,kind=b.dataset.uvgo;b.disabled=true;
  if(kind==='clear'){try{const ids=JSON.parse($('#uview').dataset.ids||'[]').filter(i=>i!=='profile'&&i!=='reset');await S.db.doc('data/users/'+uid+'/reset').set({kind:'reset',at:Date.now()});for(const i of ids)await S.db.doc('data/users/'+uid+'/'+i).delete();
    const left=(await uvRead(uid)).ids.filter(i=>i!=='profile'&&i!=='reset');if(left.length){b.disabled=false;$('#uv-confirm').innerHTML=`<div class="notice" style="margin-top:12px"><b>Their work was not removed.</b> The database kept ${left.length} of their saved items, so it is not letting the admin delete other students' rows. In Supabase, open SQL Editor and run supabase-setup.sql again, then try once more.</div>`;return}
-   const u=statsAll.find(x=>x.uid===uid);if(u)try{await S.db.doc('stats/'+uid).set({...Object.fromEntries(Object.entries(u).filter(([k])=>k!=='uid')),c:0,w:0,by:{},last:0,up:Date.now()})}catch(x){}
+   const u=statsAll.find(x=>x.uid===uid);if(u)try{await S.db.doc('stats/'+uid).set({...Object.fromEntries(Object.entries(u).filter(([k])=>k!=='uid'&&k!=='nx'&&k!=='miss')),c:0,w:0,by:{},miss:{},last:0,up:Date.now()})}catch(x){}
    notify('Cleared. If they have the site open, it starts fresh on their next visit.');uvOpen(uid)}catch(err){b.disabled=false;notify('Could not clear their saved work: '+((err&&(err.message||err.details))||'the database refused')+'.','err')}return}
  if(!window.PB_ACCOUNT||!PB_ACCOUNT.deleteUser){b.disabled=false;notify('Deleting a student works on your own site, where sign-in runs through Supabase.','err');return}
  try{const r=await PB_ACCOUNT.deleteUser(uid);statsAll=statsAll.filter(x=>x.uid!==uid);delete SUBS_ALL[uid];$('#uview').hidden=true;renderStats();notify(r&&r.cancelled?'Deleted. Their plan was cancelled in Stripe.':'Deleted.')}
@@ -1074,7 +1074,7 @@ function pageSwitch(p){if(PG_BUSY)return '<button class="btn btn-ghost btn-sm" d
  if(p.url&&!p.ready)return `<a class="btn btn-ghost btn-sm" href="${esc(pageUrl(p.id)||p.url)}">Check it first</a>`;
  return `<button class="btn btn-green btn-sm" data-pg-sw="${p.id}">${ask?'Press again to turn on, '+pr:'Turn on'}</button>`}
 function renderPgAdm(){const el=$('#adm-pages');if(!el||!U.admin||!PAGES_IN)return;const L=[...PAGES,...NEW_PREPS.filter(n=>!PAGES.some(p=>p.id===n.id))];
- el.innerHTML=`<h3>Exam pages: on or off</h3><p class="small muted">While a page is off, only you can open it. Turn it on when you are happy with it. Turning it off hides it from new students; anyone already paying keeps access.</p>`+(L.length?L.map(p=>`<div class="resitem"><div><b>${esc(p.name)}</b> <span class="pill ${p.on?'green':'amber'}">${p.on?'On':'Off'}</span><div class="small muted">${p.url&&!p.ready&&!p.on?'Open it once as the admin. When its questions load, you can turn it on.':esc(pagePrice(p))+(p.url||p.nq?'':'. No questions saved for students yet')}</div></div><div class="row">${pageSwitch(p)}<button class="btn btn-ghost btn-sm" data-pg-open="${p.id}">Open</button></div></div>`).join(''):'<p class="muted">No exam pages yet. Make one on the home page.</p>')}
+ el.innerHTML=`<h3>Exam pages: on or off</h3><p class="small muted">While a page is off, only you can open it. Turn it on when you are happy with it. Turning it off hides it from new students; anyone already paying keeps access.</p>`+(L.length?L.map(p=>`<div class="resitem"><div><b>${esc(p.name)}</b> <span class="pill ${p.on?'green':'amber'}">${p.on?'On':'Off'}</span><div class="small muted">${p.url&&!p.ready&&!p.on?'Open it once as the admin. When its questions load, you can turn it on.':esc(pagePrice(p))+(p.url||p.nq?'':'. No questions saved for students yet')}</div></div><div class="row">${pageSwitch(p)}<button class="btn btn-ghost btn-sm" data-pg-open="${p.id}">Open</button>${p.id==='nclexrn'&&p.ready?'<a class="btn btn-ghost btn-sm" href="nclex.html#edit">Edit content</a><a class="btn btn-ghost btn-sm" href="nclex.html#stats">Statistics</a>':''}</div></div>`).join(''):'<p class="muted">No exam pages yet. Make one on the home page.</p>')}
 async function flipPage(id){const p=PAGES.find(x=>x.id===id);if(!p||PG_BUSY)return;if(PG_ASK!==id){PG_ASK=id;renderHome();renderPgAdm();return}
  PG_ASK=null;PG_BUSY=true;renderHome();renderPgAdm();const on=!p.on;
  try{const d=await S.db.doc('cfg/pages').get(),L=d.exists&&Array.isArray(d.data().list)?d.data().list:[];if(!L.some(x=>x.id===id))throw 0;const N=L.map(x=>x.id===id?{...x,on}:x);await savePageList(N);PAGES=N;notify(on?p.name+' is on. Students can see it now.':p.name+' is off. New students can\'t see it.')}catch(e){notify('Could not save. Try again.','err')}
@@ -1089,7 +1089,7 @@ $('#v-home')&&$('#v-home').addEventListener('click',async e=>{const t=e.target;i
   if(n.length<2){notify('Give the page a name.','warn');return}if(pr&&!(pr>=0.5&&pr<=999)){notify('Set a price between 0.50 and 999, or 0 for free.','warn');return}
   try{await savePageList(PAGES.map(p=>p.id===id?{...p,name:n,desc:$('#hp-d').value.trim().slice(0,300),price:pr,on:$('#hp-on').checked}:p));HP_EDIT=null;notify('Saved. A new price applies to new subscribers.')}catch(err){notify('Could not save.','err')}return}
  const dl=t.closest('[data-home-del]');if(dl&&U.admin){const id=dl.dataset.homeDel;if(HP_DEL!==id){HP_DEL=id;renderHome();return}
-  try{await savePageList(PAGES.filter(p=>p.id!==id));try{await S.db.doc('pages/'+id).delete()}catch(e){}HP_DEL=HP_EDIT=null;notify('Exam page deleted.')}catch(err){notify('Could not delete.','err')}return}
+  try{await savePageList(PAGES.filter(p=>p.id!==id));if(!pageUrl(id))try{await S.db.doc('pages/'+id).delete()}catch(e){}HP_DEL=HP_EDIT=null;notify('Exam page deleted.')}catch(err){notify('Could not delete.','err')}return}
  if(t.id==='hpn-go'&&U.admin){const n=$('#hpn-n').value.trim().replace(/\s+/g,' ').slice(0,60),pr=Math.round((parseFloat($('#hpn-pr').value)||0)*100)/100;
   if(n.length<2){notify('Give the page a name.','warn');return}if(pr&&!(pr>=0.5&&pr<=999)){notify('Set a price between 0.50 and 999, or 0 for free.','warn');return}
   const id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
