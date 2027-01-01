@@ -273,6 +273,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 .fkbox{margin:10px 0 12px;padding:12px 14px;border-radius:10px;border:1px solid light-dark(#9cc3e6,#3b6a95);background:light-dark(#eef6fd,#13283b)}.fk-h{margin-bottom:6px}.fk-r{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:4px 0}.fk-l{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667085);min-width:110px}.fk-k{font-weight:600}
 .app-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.app-card[hidden]{display:none}.app-ic img{display:block;border-radius:10px}.app-tx{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}.ins-steps{margin:8px 0 14px;padding-left:22px;line-height:1.6}.ins-steps svg{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2}
 .save-st{order:8;font:600 12px Inter,system-ui,sans-serif;padding:4px 10px 4px 22px;border-radius:999px;color:#dfe7f0;background:rgba(255,255,255,.08);position:relative;white-space:nowrap;margin-left:auto}.save-st:before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#9fb0c3}.save-st.ok:before{background:#2bc4b0}.save-st.busy:before{background:#f4ab3a;animation:svp 1s infinite alternate}.save-st.wait:before,.save-st.bad:before{background:#ff6b6b}.save-st.wait,.save-st.bad{background:rgba(255,107,107,.18);color:#fff}@keyframes svp{to{opacity:.3}}.save-st+.umenu{margin-left:8px!important}@media(max-width:640px){.save-st{font-size:0;padding:0;width:12px;height:12px;background:none}.save-st:before{left:2px}.save-st.wait,.save-st.bad{font-size:11px;padding:3px 8px 3px 18px;width:auto;height:auto}}
+body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .helper-only,body.sees-st .no-st{display:none!important}.helper-note:empty{display:none}.hl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.hl-row b{flex:1 1 200px}
 .site-foot{margin:48px 0 0;padding:18px 0 0;border-top:1px solid var(--line,#e5e7eb);font-size:12.5px;line-height:1.5;color:var(--muted,#667085)}.site-foot p{margin:0 0 6px}.site-foot p:first-child{font-weight:600}
 .pbsample{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--amber-l,#fff7e0);border:1px solid light-dark(#f3d27a,#6b5a1e);font-size:14px}
 .uv{max-width:720px;max-height:86vh;overflow:auto}.uv h4{margin:14px 0 4px;font-size:14px}.uv ul{margin:0;padding-left:20px}.uv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.uv-grid div{background:var(--bg2,#f3f4f6);border-radius:8px;padding:8px;text-align:center}.uv-grid b{display:block;font-size:18px}.uv-grid span{font-size:12px;color:var(--muted)}.uv-t{width:100%;font-size:13px}.uv-t td{padding:3px 6px;border-bottom:1px solid var(--line,#e5e7eb)}.uv-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.u-del{color:light-dark(#b42318,#f97066)}
@@ -579,21 +580,23 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 <!-- STATS -->
 <section class="view" id="v-stats">
   <h2>Admin settings</h2>
-  <p class="muted" style="margin-bottom:14px">Only you can open this page. Here you see how students are doing, set the prices, give free access and change the site's text. To change questions, answers and explanations, use <a href="#qedit">Edit questions</a>.</p>
-  <div class="grid g3" id="st-kpi"></div>
+  <p class="notice helper-note" id="helper-note"></p>
+  <div class="card own-only" id="hl-card" style="margin-bottom:14px"><h3>Helpers: temporary admin access</h3><p class="muted">Loading…</p></div>
+  <p class="muted" style="margin-bottom:14px">Only you and your helpers can open this page. Here you see how students are doing, set the prices, give free access and change the site's text. To change questions, answers and explanations, use <a href="#qedit">Edit questions</a>.</p>
+  <div class="grid g3 st-only" id="st-kpi"></div>
   <div class="card" id="st-traffic" style="margin-top:14px"></div>
-  <div class="grid g2" style="margin-top:14px">
+  <div class="grid g2 st-only" style="margin-top:14px">
     <div class="card"><h3>Most problematic topics</h3><p class="small muted">Share of answers that were wrong, worst first.</p><div id="st-topics"></div></div>
     <div class="card"><h3>Most-missed questions</h3><div id="st-qs"></div></div>
   </div>
-  <div class="card" style="margin-top:14px"><h3>Patent bar plan</h3>
+  <div class="card own-only" style="margin-top:14px"><h3>Patent bar plan</h3>
     <div class="notice" id="bl-new" hidden style="margin:6px 0"><b>Default prices are filled in below</b> for the patent bar plan and for creating your own exam preps. Students already see these prices. Press Save on each plan to keep them, or change them and press Save.</div><p class="small muted">Students pay a starting payment that covers the first months, then a monthly price, for the patent bar side. Set the starting payment to 0 to charge only the monthly price. Before they pay, they can use Start here, the site tour, Help and FAQ, the first topic video and a number of free practice questions.</p>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="pb-on"> Charge for the patent bar side (turn off to make it free for everyone)</label>
     <div class="row" style="margin-top:8px"><div><label class="f" for="pb-up">Starting payment (0 for none)</label><input type="number" id="pb-up" min="0" max="9999" step="0.01" style="width:110px"></div><div><label class="f" for="pb-upm">Months it covers</label><input type="number" id="pb-upm" min="1" max="12" step="1" style="width:110px"></div><div><label class="f" for="pb-price">Monthly price after that</label><input type="number" id="pb-price" min="0.5" max="999" step="0.01" style="width:110px"></div>
     <div><label class="f" for="pb-free">Free practice questions</label><input type="number" id="pb-free" min="0" max="1000" step="1" style="width:110px"></div>
     <div><label class="f" for="pb-trial">Free trial days (0 for none)</label><input type="number" id="pb-trial" min="0" max="90" step="1" style="width:110px"></div></div>
     <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="pb-save">Save</button><span class="small muted" id="pb-sum"></span></div><p class="small muted" style="margin-top:6px">Students without a plan see exactly this many sample questions, spread across the topics (up to 42 when the paid files are kept private).</p></div>
-  <div class="card" style="margin-top:14px" id="bl-card"><h3>Other exams plan</h3>
+  <div class="card own-only" style="margin-top:14px" id="bl-card"><h3>Other exams plan</h3>
     <p class="small muted">Students pay this each month to save their exam preps for other exams and open them later. A new price applies to new subscribers.</p>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="bl-on"> Charge for saving projects (turn off to let every signed-in student save for free)</label>
     <div class="row" style="margin-top:8px"><div><label class="f" for="bl-price">Monthly price</label><input type="number" id="bl-price" min="0.5" max="999" step="0.01" style="width:110px"></div>
@@ -602,7 +605,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
     <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="bl-save">Save</button><span class="small muted" id="bl-sum"></span></div>
     <p class="small muted" style="margin-top:6px">To give someone either plan for free, use "Give free access" in the Students list below. The currency here applies to both plans.</p></div>
   <div class="card" style="margin-top:14px" id="txt-card"><h3>Site text</h3><p class="small muted">Change any heading, paragraph or FAQ answer on the site. Press the button, go to the page, click the text and type. Each change saves when you click away, and everyone sees it. You can put back the original at any time.</p><div class="row" style="margin:8px 0"><button class="btn btn-blue btn-sm" id="txt-toggle">Edit text on the site</button><a class="btn btn-ghost btn-sm" href="#qedit">Edit questions, answers and explanations</a></div><div id="txt-list"></div></div>
-  <div class="card" style="margin-top:14px"><h3>Students</h3><input type="search" id="st-search" placeholder="Search by username" style="margin:6px 0 10px"><div id="st-users"></div></div>
+  <div class="card st-only" style="margin-top:14px"><h3>Students</h3><input type="search" id="st-search" placeholder="Search by username" style="margin:6px 0 10px"><div id="st-users"></div></div>
 </section>
 
 <!-- name dialog -->
@@ -635,13 +638,13 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
   <h2>Admin inbox</h2>
   <p class="muted" style="margin-bottom:14px">Questions people sent with Ask admin. Your reply shows up in their Ask admin panel.</p>
   <div class="card" id="adm-pages" style="margin-bottom:16px"><h3>Exam pages: on or off</h3><p class="muted">Loading…</p></div>
-  <div class="card" style="margin-bottom:16px"><h3>Get a ping when someone asks</h3>
+  <div class="card own-only" style="margin-bottom:16px"><h3>Get a ping when someone asks</h3>
     <p class="small muted">Uses ntfy, a free notification app with no account needed. Install ntfy on your phone (App Store or Google Play) or open ntfy.sh/app in a browser, press Make a private topic below, then subscribe to that same topic name in the app. Turn this on and you get a notification the moment a question comes in. The notification only says a question arrived; the question itself stays here in the inbox.</p>
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="an-on"> Ping me when a new question comes in</label>
     <label class="f" for="an-topic">Your private topic name</label><div class="row"><input type="text" id="an-topic" style="flex:1;min-width:200px"><button class="btn btn-ghost btn-sm" id="an-gen">Make a private topic</button></div>
     <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="an-save">Save</button><button class="btn btn-ghost btn-sm" id="an-test">Send a test ping</button><span class="small muted" id="an-st"></span></div>
   </div>
-  <div id="a-list" class="card">Loading…</div>
+  <div id="a-list" class="card st-only">Loading…</div><div class="card helper-only no-st" style="margin-bottom:16px"><p class="muted" style="margin:0">Students' questions are hidden for your helper account. The site owner can turn on "Can see students" for you.</p></div>
   <div class="card" style="margin-top:16px"><h3>Post an MPEP update</h3>
     <label class="f" for="nw-t">Headline</label><input type="text" id="nw-t">
     <label class="f" for="nw-b">What changed and what students should do</label><textarea id="nw-b" rows="3"></textarea>
@@ -678,9 +681,9 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 <div id="notif"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="config.js?v=20270101a"></script>
-<script src="backend.js?v=20270101a"></script>
-<script src="app.js?v=20270101b"></script>
+<script src="config.js?v=20270101d"></script>
+<script src="backend.js?v=20270101d"></script>
+<script src="app.js?v=20270101d"></script>
 <script>(function(){var y=new Date().getFullYear(),e=document.getElementById("cr-yr");if(e&&y>2026)e.textContent="2026–"+y})()</script>
 </body>
 </html>
