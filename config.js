@@ -6,7 +6,7 @@ window.PB_CONFIG={
   // 1. Phone notifications through ntfy (free, no account). Install the ntfy app and
   //    subscribe to this exact topic name. Each question arrives as a notification.
   //    Anyone who knows the topic name can read it, so keep it long and random.
-  notifyTopic:'study-admin-4d178a37105607ee',
+  
 
   // 2. Optional: questions by email through Formspree (free plan, needs a sign-up).
   //    Make a form at formspree.io with your email, then paste the form's ID here,
