@@ -568,12 +568,48 @@ function helperNote(){if(!U.helper)return;const me=U.me||{},until=me.expires_at?
  const cs=U.courses,txt=cs&&!cs.length?`You have helper access${until}, but no course yet. Ask the site owner to pick the courses you help with.`
   :`You have helper access${until} for ${cs?hlList(cs):'every course'}. You can edit ${cs?'their':'the'} questions and page text${U.helps('pb')?', post MPEP updates':''} and turn ${cs?'those':'the'} exam pages on or off${me.students?', and see their students and scores':''}. Other courses, prices, payments, free access, the Admin inbox and deleting students stay with the site owner.`;
  document.querySelectorAll('.helper-note').forEach(n=>{n.textContent=txt})}
+// ───────── who can edit what: a reminder on the admin pages, and the edit history (step 16) ─────────
+let WHO_LAST={},EH={list:null,err:'',days:30,who:'',course:'',busy:false};
+function hlCourseName(c){return c==='pages'?'Exam page list':hlName(c)}
+async function renderWho(){const els=[...document.querySelectorAll('.adm-who')];if(!els.length||!U.owner)return;const A=window.PB_ACCOUNT;
+ if(!A||!A.helpers){els.forEach(x=>x.innerHTML='<h3>Who can edit right now</h3><p class="small muted">Only you. Helpers are available on your own site (claimtopass.com).</p>');return}
+ let L=HL_LIST;if(!L){try{L=HL_LIST=await A.helpers.list()}catch(e){L=[]}}
+ try{WHO_LAST=await A.helpers.lastEdits()||{}}catch(e){WHO_LAST={}}
+ const act=(L||[]).filter(h=>h.active);
+ const body=act.length?act.map(h=>{const cs=Array.isArray(h.courses)?h.courses:null,last=WHO_LAST[h.user_id];
+   return `<div class="who-row"><b>${esc(h.email)}</b><span>${cs?(cs.length?esc(cs.map(hlName).join(', ')):'<span class="pill amber">No course</span>'):'Every course'}</span><span class="small muted">${h.students?'Can see students':'No student details'} · Ends ${fmtD(Date.parse(h.expires_at))} · ${last?'Last edit '+fmtD(Date.parse(last))+', '+new Date(last).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'No edits yet'}</span></div>`}).join('')
+  :'<p class="small" style="margin:4px 0">Only you. Nobody else can edit right now.</p>';
+ els.forEach(x=>x.innerHTML=`<h3>Who can edit right now</h3>${body}<p class="small muted" style="margin:8px 0 0">Helpers edit only the courses shown. Prices, payments, free access, the Admin inbox and deleting students stay with you. <a href="#stats">Change helpers or see the edit history</a></p>`)}
+function ehWhat(x){const p=x.path||'',id=p.split('/')[1]||'';
+ if(p==='cfg/pages')return x.action;
+ if(p.startsWith('news/'))return (x.action==='removed'?'Removed':'Posted or changed')+' an MPEP update';
+ if(id.startsWith('qe_'))return 'Edited patent bar question '+id.slice(3);
+ if(id.startsWith('qa_'))return 'Changed accepted answers for question '+id.slice(3);
+ if(p==='cfg/text')return 'Changed the site text';
+ if(p.startsWith('pages/'))return (x.action==='added'?'Saved':'Changed')+' the '+hlName(id)+' content';
+ if(p.startsWith('cfg/'))return 'Changed the '+hlCourseName(x.course)+' page settings';
+ return x.action+' '+p}
+async function renderEH(force){const el=$('#eh-card');if(!el||!U.owner)return;const A=window.PB_ACCOUNT;
+ if(!A||!A.helpers||!A.helpers.history){el.innerHTML='<h3>Edit history</h3><p class="small muted">Available on your own site (claimtopass.com).</p>';return}
+ if(force||!EH.list){EH.busy=true;try{EH.list=await A.helpers.history(EH.days,500);EH.err=''}catch(e){EH.list=[];EH.err=e.message||'Could not load the edit history.'}EH.busy=false}
+ const L=EH.list||[],people=[...new Set(L.map(x=>x.email).filter(Boolean))],courses=[...new Set(L.map(x=>x.course).filter(Boolean))];
+ const rows=L.filter(x=>(!EH.who||x.email===EH.who)&&(!EH.course||x.course===EH.course));
+ const when=t=>{const d=new Date(t);return fmtD(d.getTime())+', '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+ el.innerHTML=`<h3>Edit history</h3><p class="small muted">Every change to course content by you or a helper: questions, answers, page text, MPEP updates, exam page content, and pages turned on or off. Saves of the same thing within 15 minutes show as one line.</p>
+ ${EH.err?`<p class="notice small">${esc(EH.err)}</p>`:''}
+ <div class="eh-f"><select id="eh-days" aria-label="Time span">${[[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days'],[400,'Last 13 months']].map(([d,n])=>`<option value="${d}" ${EH.days===d?'selected':''}>${n}</option>`).join('')}</select>
+ <select id="eh-who" aria-label="Person"><option value="">Everyone</option>${people.map(p=>`<option ${EH.who===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+ <select id="eh-course" aria-label="Course"><option value="">Every course</option>${courses.map(c=>`<option value="${esc(c)}" ${EH.course===c?'selected':''}>${esc(hlCourseName(c))}</option>`).join('')}</select></div>
+ ${rows.length?rows.slice(0,200).map(x=>`<div class="eh-row"><span class="muted">${esc(when(x.at))}</span><span><b>${esc(x.owner?'You':x.email||'Unknown')}</b> · ${esc(hlCourseName(x.course))}: ${esc(ehWhat(x))}${x.saves>1?` <span class="small muted">(${x.saves} saves since ${esc(new Date(x.first_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))})</span>`:''}</span></div>`).join('')+(rows.length>200?`<p class="small muted">Showing the newest 200 of ${rows.length}.</p>`:'')
+  :`<p class="small muted">${EH.err?'':'No edits in this time span.'}</p>`}`}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.closest||!t.closest('#eh-card'))return;
+ if(t.id==='eh-days'){EH.days=+t.value;renderEH(true)}else if(t.id==='eh-who'){EH.who=t.value;renderEH()}else if(t.id==='eh-course'){EH.course=t.value;renderEH()}});
 function hlBoxes(attr,on){return hlCourses().map(([c,n])=>`<label class="chk small"><input type="checkbox" ${attr} value="${esc(c)}" ${on.includes(c)?'checked':''}> ${esc(n)}</label>`).join('')}
 async function renderHelpers(){const A=window.PB_ACCOUNT;helperNote();
- const el=$('#hl-card');if(!el||!U.owner)return;
+ const el=$('#hl-card');if(!el||!U.owner)return;renderEH();
  if(!A||!A.helpers){el.innerHTML='<h3>Helpers: temporary admin access</h3><p class="small muted">Available on your own site (claimtopass.com), after step 13 in the setup guide.</p>';return}
  HL_PGS=PAGES.map(p=>p.id).join();
- try{HL_LIST=await A.helpers.list();HL_ERR=''}catch(e){HL_LIST=[];HL_ERR=e.message||'Could not load helpers.'}
+ try{HL_LIST=await A.helpers.list();HL_ERR=''}catch(e){HL_LIST=[];HL_ERR=e.message||'Could not load helpers.'}renderWho();
  const act=(HL_LIST||[]).filter(h=>h.active),old=(HL_LIST||[]).filter(h=>!h.active),oldSql=act.some(h=>!Array.isArray(h.courses));
  el.innerHTML=`<h3>Helpers: temporary admin access</h3><p class="small muted">Give someone admin help with the courses you pick, for a few days. They sign in with their own account (they must create one on the site first). Their access ends by itself on the date shown, and you can remove it sooner. For their courses only, helpers can edit questions and page text and turn the exam page on or off. They can never open or change other courses, give access to anyone, change prices or payments, give free access, read students' notes or the Admin inbox, or clear or delete students.</p>
  ${HL_ERR?`<p class="notice">${esc(HL_ERR)}</p>`:''}${oldSql?'<p class="notice small">Run the newest step 13 (step-13-helpers.sql) in the Supabase SQL Editor so each helper is limited to their courses.</p>':''}
