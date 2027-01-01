@@ -20,12 +20,20 @@ const ready=new Promise(res=>{
       sb.auth.onAuthStateChange((ev,ses)=>{
         if(ev==='PASSWORD_RECOVERY'){session=ses;openBox('newpw');return}
         const was=session&&session.user&&session.user.id,now=ses&&ses.user&&ses.user.id;session=ses;
-        if(was!==now&&(ev==='SIGNED_IN'||ev==='SIGNED_OUT')){if(ev==='SIGNED_OUT')try{localStorage.removeItem('pbsc.v1');sessionStorage.removeItem('pb.sample')}catch(e){}location.reload()}
+        if(was!==now&&(ev==='SIGNED_IN'||ev==='SIGNED_OUT')){if(ev==='SIGNED_OUT')try{stashUnsent();localStorage.removeItem('pbsc.v1');localStorage.removeItem('pbsc.out');sessionStorage.removeItem('pb.sample')}catch(e){}location.reload()}
       });
     }catch(e){console.warn('Supabase did not start',e)}res()};
   s.onerror=()=>{console.warn('vendor/supabase.js did not load');res()};
   document.head.appendChild(s);
 });
+
+// Signing out: work that has not reached the account yet is kept in this browser under the student's own id,
+// and goes up the next time the same student signs in here. Nobody else's account ever sees it.
+function stashUnsent(){const o=JSON.parse(localStorage.getItem('pbsc.out')||'null'),d=localStorage.getItem('pbsc.v1');
+  if(o&&o.own&&o.q&&Object.keys(o.q).length&&d){localStorage.setItem('pbsc.v1.'+o.own,d);localStorage.setItem('pbsc.out.'+o.own,JSON.stringify(o))}}
+// A last try as the tab closes: a plain request that the browser finishes even after the page is gone.
+function beacon(rows){try{if(!session||!rows.length)return false;const body=JSON.stringify(rows);if(body.length>60000)return false;
+  fetch(baseUrl(CFG.supabaseUrl)+'/rest/v1/docs?on_conflict=path',{method:'POST',keepalive:true,headers:{apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body});return true}catch(e){return false}}
 
 // ── a small document store on one table, shaped like the calls app.js makes ──
 const listeners=new Set();
@@ -45,10 +53,12 @@ function collRef(coll){let ord=null,lim=0;const q={
   doc:id=>docRef(coll+'/'+id),
   async add(v){const r=docRef(coll+'/'+rid());await r.set(v);return r},
   orderBy(f,dir){ord=[f,dir];return q},limit(n){lim=n;return q},
-  async get(){const {data,error}=await sb.from('docs').select('id,data').eq('coll',coll);if(error)throw error;
-    let rows=(data||[]).map(r=>({id:r.id,data:()=>r.data,_d:r.data}));
+  async get(){const at=Date.now(),data=[];
+    // Supabase sends at most 1,000 rows at a time: ask page by page so a student with many notes gets all of them
+    for(let from=0;;from+=1000){const {data:part,error}=await sb.from('docs').select('id,data').eq('coll',coll).order('path').range(from,from+999);if(error)throw error;data.push(...(part||[]));if(!part||part.length<1000)break}
+    let rows=data.map(r=>({id:r.id,data:()=>r.data,_d:r.data}));
     if(ord){const [f,dir]=ord;rows.sort((a,b)=>((a._d||{})[f]>(b._d||{})[f]?1:-1)*(dir==='desc'?-1:1))}
-    if(lim)rows=rows.slice(0,lim);return{docs:rows,metadata:{fromCache:false}}},
+    if(lim)rows=rows.slice(0,lim);return{docs:rows,metadata:{fromCache:false,at}}},
   onSnapshot(cb,err){const l={coll,run:async()=>{try{cb(await q.get())}catch(e){err&&err(e)}}};listeners.add(l);realtime();l.run();return()=>listeners.delete(l)}};return q}
 const db={collection:collRef,doc:docRef};
 
@@ -117,7 +127,7 @@ function side(){addCss();const st=document.getElementById('sync-st');if(!st)retu
   let wb=document.getElementById('acct-welcome');const main=document.querySelector('main');
   if(!session&&main&&!wb&&sessionStorage.getItem('pb.wb')!=='x'){wb=el('<div class="acct-welcome" id="acct-welcome" role="region" aria-label="Create your account"><div><b>Create your free account</b><span> so your progress, notes and scores are saved to your account and come back on any device. Without an account they stay only in this browser, and a private or incognito window erases them when it closes.</span></div><div class="row"><button class="btn btn-blue btn-sm" data-ac="up">Create account</button><button class="btn btn-ghost btn-sm" data-ac="in">Sign in</button><button class="lnk" data-ac="wbx" aria-label="Hide this message">Not now</button></div></div>');main.prepend(wb)}
   if(session&&wb)wb.remove();
-  if(session){const em=session.user.email;st.textContent='Your account ('+em+'), on every device';s.innerHTML='<button class="btn btn-ghost btn-sm" id="ac-out">Sign out</button>';s.querySelector('#ac-out').onclick=()=>sb.auth.signOut();
+  if(session){const em=session.user.email;st.textContent='Your account ('+em+'), on every device';s.innerHTML='<button class="btn btn-ghost btn-sm" id="ac-out">Sign out</button>';s.querySelector('#ac-out').onclick=()=>window.PB_ACCOUNT.signOut();
     if(hb){hb.innerHTML=''}}
   else{st.textContent='This browser only. Sign in to keep your progress safe in your own account.';s.innerHTML='<button class="btn btn-blue btn-sm" id="ac-in">Sign in or create account</button>';s.querySelector('#ac-in').onclick=()=>openBox('in');
     if(hb){hb.innerHTML='<button class="btn btn-sm hdr-in" data-ac="in">Sign in</button><button class="btn btn-sm hdr-up" data-ac="up">Create account</button>'}}
@@ -149,7 +159,7 @@ async function fnWhy(error,name){let st=0,body=null;try{const r=error.context;st
   if(error.name==='FunctionsFetchError'||/Failed to send a request/i.test(error.message||''))return `the "${name}" function could not be reached (not deployed, or blocked)`;
   if(st===401&&!m)return 'your sign-in was not accepted; sign out and in again';
   return m||error.message||'unknown error'}
-window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:()=>sb&&sb.auth.signOut(),checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
+window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:async()=>{try{if(window.pbBeforeOut)await window.pbBeforeOut()}catch(e){}return sb&&sb.auth.signOut()},beacon,checkout:plan=>payPage('create-checkout',plan),portal:plan=>payPage('billing-portal',plan),
   // site traffic: one anonymous count per page view (the database ignores the admin), and the admin's totals
   track:o=>{ready.then(()=>{if(sb)sb.rpc('log_visit',{p_vid:o.vid,p_sid:o.sid,p_view:o.view,p_ref:o.ref||'',p_dev:o.dev||''}).then(()=>{},()=>{})})},
   traffic:async(days,tz)=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.rpc('visit_stats',{p_days:days,p_tz:tz||'UTC'});if(error)throw new Error(/function|does not exist|schema cache/i.test(error.message||'')?'run step 10 of supabase-setup.sql in Supabase first':(error.message||'could not load'));return data},

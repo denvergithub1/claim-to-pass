@@ -285,10 +285,20 @@ body:not(.up) .needs{display:none!important}.vitem .pill{margin-right:4px}
 .sv-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-top:14px}.sv-k b{font:600 30px Lora,serif}
 #ef{scroll-margin-top:80px}
 @media(max-width:700px){.sv-t,.sv-t tbody,.sv-t tr,.sv-t td{display:block;width:auto}.sv-t thead{display:none}.sv-t tr{border-bottom:1px solid var(--border);padding:8px 0}.sv-t td{border:0;padding:5px 12px}.sv-t td[data-l]::before{content:attr(data-l);display:inline-block;width:120px;color:var(--muted);font-size:13px}}
+.savest{font:600 12.5px Inter,sans-serif;border:0;background:none;padding:4px 8px;border-radius:999px;cursor:pointer;color:var(--green);white-space:nowrap}.savest::before{content:'✓ '}.savest:empty{display:none}.sv-busy{color:var(--muted)}.sv-busy::before{content:'• '}.sv-wait{color:var(--amber);background:var(--amber-l)}.sv-wait::before{content:'↻ '}.sv-bad{color:var(--red);background:var(--red-l)}.sv-bad::before{content:'! '}
+header>.savest{margin-left:auto;color:#a7f3d0;min-height:36px}header>.sv-busy{color:#c8d2de}header>.sv-wait{color:#111;background:#fde68a}header>.sv-bad{color:#fff;background:#b91c1c}header>.savest+.h-home{margin-left:8px}.ntb .savest{margin-left:auto}
+mark.uh,.nv-h mark,.nv-n mark,.nx mark{color:#111;border-radius:3px;padding:1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}mark.uh{cursor:pointer}mark.uh:focus-visible{outline:2px solid var(--accent)}.ky{background:rgb(253,230,138)}.kg{background:rgb(187,247,208)}.kb{background:rgb(191,219,254)}.kp{background:rgb(251,207,232)}.nx [style*=background-color]{color:#111;border-radius:3px}
+#hlbar{position:fixed;z-index:80;display:flex;gap:6px;align-items:center;background:var(--navy);padding:7px 9px;border-radius:12px;box-shadow:var(--shadow-md)}#hlbar[hidden]{display:none}#hlbar.low{left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom))}.hlc{width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.25);cursor:pointer;padding:0}#hlbar .hlc{border-color:#fff;width:34px;height:34px}#hlbar .hlc[aria-pressed=true]{outline:3px solid #2dd4bf}.hlb{font:600 13px Inter,sans-serif;color:#fff;background:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 10px;cursor:pointer}
+.choice.done{cursor:text;user-select:text}
+.qmark{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}.labs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.labs:empty{display:none}.lb-h{font-size:13px;font-weight:600;color:var(--text2)}.lb{display:inline-flex;align-items:center;gap:4px;font:600 12.5px Inter,sans-serif;padding:5px 10px;border-radius:999px;border:1px dashed var(--border);background:none;color:var(--text2);min-height:32px}button.lb{cursor:pointer}.lb.on{background:var(--accent-l);color:var(--accent);border:1px solid var(--accent)}.lb button{border:0;background:none;color:inherit;font-size:17px;line-height:1;cursor:pointer;padding:4px}.lb-i[type=text]{width:180px;padding:6px 10px;font-size:14px;min-height:34px}
+.nbox{border:1px solid var(--border);border-radius:10px;margin:10px 0;background:var(--white)}.nbox:focus-within{border-color:var(--accent)}.ntb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--border)}.ntb button:not(.hlc):not(.savest){font:13px Inter,sans-serif;min-width:34px;height:32px;border:1px solid var(--border);border-radius:7px;background:none;color:var(--text);cursor:pointer;padding:0 9px}.nx{min-height:76px;padding:10px 12px;outline:0;line-height:1.55;overflow-wrap:anywhere}#nv-e .nx{min-height:260px}.nx:empty::before{content:attr(data-ph);color:var(--muted)}.nx ul,.nx ol,.nv-n ul,.nv-n ol{padding-left:22px}
+.nitem{display:block;width:100%;text-align:left;font:inherit;color:inherit}.nv-c{margin-bottom:12px}.nv-q{font-weight:600;margin-top:2px}.nv-h{margin-top:10px;line-height:1.6}.nv-x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px}.nv-n{margin-top:12px;padding:10px 12px;border-left:3px solid var(--accent);background:var(--bg);overflow-wrap:anywhere}
+@media(max-width:600px){.lb-i[type=text]{width:100%;flex:1 1 140px}header>.savest{padding:4px}}
+.nbox{width:100%;max-width:none!important;box-sizing:border-box}
 </style>
 </head>
 <body>
-<header><h1><a class="brand" href="index.html#home" aria-label="Claim to Pass home">Claim<b>toPass</b></a><span class="h-sub">NCLEX-RN Prep</span></h1><a class="h-home" href="index.html#home">All exams</a></header>
+<header><h1><a class="brand" href="index.html#home" aria-label="Claim to Pass home">Claim<b>toPass</b></a><span class="h-sub">NCLEX-RN Prep</span></h1><button type="button" class="savest" data-savest></button><a class="h-home" href="index.html#home">All exams</a></header>
 <div class="layout">
 <aside id="side"><nav id="nav" class="needs" aria-label="NCLEX-RN sections"></nav><div class="side-extra small muted" style="padding:14px 8px 4px"><span id="sync-st"></span></div></aside>
 <main>
@@ -303,6 +313,6 @@ body:not(.up) .needs{display:none!important}.vitem .pill{margin-right:4px}
 <script src="config.js"></script>
 <script>window.PB_CONFIG=window.PB_CONFIG||{};PB_CONFIG.contentBucket='nclex';PB_CONFIG.privateContent=true</script>
 <script src="backend.js"></script>
-<script src="nclex.js?v=20261231f"></script>
+<script src="nclex.js?v=20261231g"></script>
 </body>
 </html>

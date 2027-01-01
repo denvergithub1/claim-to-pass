@@ -44,24 +44,66 @@ const qLabel=q=>q.exam.startsWith('u:')?`${(S.d.uploads[q.exam.slice(2)]||{}).na
 
 // ───────── storage: this browser first, account sync when available ─────────
 const LK='pbsc.v1';
-const KINDS=['notes','review','stats','uploads','topics','finals','prog','decks','projects','vids'];
-const S={d:{notes:{},review:{},stats:{},uploads:{},topics:{},finals:{},prog:{},decks:{},projects:{},vids:{}},db:null,uid:null,synced:false,
- load(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)Object.assign(this.d,j);KINDS.forEach(k=>{this.d[k]=this.d[k]||{}})}catch(e){}},
- soonT:{},pend:{},
- // for state that changes often (progress, place in a session): saved here at once, sent to the account a few seconds later
- flush(){if(!this.synced)return;for(const k of Object.keys(this.pend)){clearTimeout(this.soonT[k]);delete this.pend[k];const [kind,id]=k.split('|');try{this.col().doc(kind[0]+'_'+id).set({kind,item:this.d[kind][id]}).catch(syncFail)}catch(e){}}},
- putSoon(kind,id,obj){this.d[kind][id]=obj;this.saveLocal();if(!this.synced)return;const k=kind+'|'+id;this.pend[k]=1;clearTimeout(this.soonT[k]);
-   this.soonT[k]=setTimeout(()=>{delete this.pend[k];this.col().doc(kind[0]+'_'+id).set({kind,item:this.d[kind][id]}).catch(syncFail)},3000)},
- saveLocal(){try{localStorage.setItem(LK,JSON.stringify(this.d))}catch(e){}},
+const KINDS=['notes','review','stats','uploads','topics','finals','prog','decks','projects','vids','marks'];
+const OK_='pbsc.out';
+const S={d:{notes:{},review:{},stats:{},uploads:{},topics:{},finals:{},prog:{},decks:{},projects:{},vids:{},marks:{}},db:null,uid:null,synced:false,
+ load(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)Object.assign(this.d,j);KINDS.forEach(k=>{this.d[k]=this.d[k]||{}})}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem(OK_)||'null');if(o&&typeof o==='object'&&(!o.own||o.own===this.d._owner))this.out=o.q||{}}catch(e){}},
+ // The outbox: every change waits here (and in this browser's storage, so a closed tab or a reload keeps it)
+ // until the account confirms it was saved. Nothing is dropped after a failed save; it is sent again.
+ out:{},seq:0,busy:false,fails:0,retryT:null,soonT:null,
+ saveOut(){try{localStorage.setItem(OK_,JSON.stringify({own:this.d._owner||'',q:this.out}))}catch(e){}},
+ mark(kind,id,wait){const key=kind+'|'+id;if(!this.out[key])this.since[key]=Date.now();this.out[key]=Date.now()+'.'+(++this.seq);this.saveOut();saveSt();
+  // a send is never pushed later by newer changes: it goes at the earliest time any change asked for
+  const due=Date.now()+(wait||0);if(!this.soonAt||due<this.soonAt){clearTimeout(this.soonT);this.soonAt=due;this.soonT=setTimeout(()=>{this.soonAt=0;this.drain()},wait||0)}},
+ since:{},soonAt:0,
+ late(){const old=Date.now()-8000;return Object.keys(this.out).filter(k=>(this.since[k]||0)<old).length},
+ pending(){return Object.keys(this.out).length},
+ async drain(){if(!this.synced||this.busy||!this.db)return;this.busy=true;saveSt();clearTimeout(this.retryT);let bad=false;
+  for(const key of Object.keys(this.out)){const v=this.out[key],[kind,id]=key.split('|');
+   this.wStart=Date.now();
+   try{if(kind==='stats')await this.col().doc('stats').set({kind:'stats',item:this.d.stats});
+    else if(this.d[kind]&&this.d[kind][id]!==undefined)await this.col().doc(kind[0]+'_'+id).set({kind,item:this.d[kind][id]});
+    else await this.col().doc(kind[0]+'_'+id).delete();
+    if(this.out[key]===v){delete this.out[key];delete this.since[key];this.saveOut()}else this.since[key]=Date.now()}
+   catch(e){syncFail(e);bad=true;break}}
+  this.busy=false;
+  if(bad&&this.synced){this.fails++;this.retryT=setTimeout(()=>this.drain(),Math.min(60000,3000*2**Math.min(this.fails,5)))}
+  else{this.fails=0;if(this.pending()&&this.synced)this.retryT=setTimeout(()=>this.drain(),300)}
+  saveSt()},
+ flush(){this.drain()},
+ putSoon(kind,id,obj){this.d[kind][id]=obj;this.saveLocal();this.mark(kind,id,3000)},
+ saveLocal(){try{localStorage.setItem(LK,JSON.stringify(this.d))}catch(e){saveSt('full')}},
  col(){return this.db.collection('data/users/'+this.uid)},
- async put(kind,id,obj){this.d[kind][id]=obj;this.saveLocal();refreshCounts();if(this.synced){try{await this.col().doc(kind[0]+'_'+id).set({kind,item:obj})}catch(e){syncFail(e)}}},
- async del(kind,id){delete this.d[kind][id];this.saveLocal();refreshCounts();if(this.synced){try{await this.col().doc(kind[0]+'_'+id).delete()}catch(e){syncFail(e)}}},
- statT:null,
+ async put(kind,id,obj){this.d[kind][id]=obj;this.saveLocal();refreshCounts();this.mark(kind,id,0);await this.drain()},
+ async del(kind,id){delete this.d[kind][id];this.saveLocal();refreshCounts();this.mark(kind,id,0);await this.drain()},
+ saveStats(wait){this.saveLocal();this.mark('stats','*',wait||0)},
  stat(qid,ok,pick,ms){const s=this.d.stats[qid]||{w:0,c:0};ok?s.c++:s.w++;s.ok=ok?1:0;s.p=pick;s.t=Date.now();if(ms>0){s.ms=Math.round(ms);s.tt=(s.tt||0)+Math.round(ms);s.tn=(s.tn||0)+1}this.d.stats[qid]=s;this.saveLocal();if(typeof logStudy==='function')logStudy(ms>0?Math.min(ms,900000):(pick?90000:0));if(typeof renderOverall==='function')renderOverall();if(typeof renderQMap==='function'&&curView==='practice')clearTimeout(window._qmT),window._qmT=setTimeout(renderQMap,300);
-   if(this.synced){clearTimeout(this.statT);this.statT=setTimeout(()=>{this.col().doc('stats').set({kind:'stats',item:this.d.stats}).catch(syncFail);pubStats()},2500)}}
+   this.mark('stats','*',2500);if(this.synced){clearTimeout(this.pubT);this.pubT=setTimeout(pubStats,3000)}}
 };
+// two copies of the answer counts (this browser and the account): keep, for each question, the one with more answers
+function mergeStats(r,l){const m={...(r||{})};for(const [q,s] of Object.entries(l||{})){const x=m[q];if(!x||(s.c||0)+(s.w||0)>(x.c||0)+(x.w||0)||((s.c||0)+(s.w||0)===(x.c||0)+(x.w||0)&&(s.t||0)>(x.t||0)))m[q]=s}return m}
+// a copy from the account never overwrites a change that is still on its way there
+function keepPending(remote){for(const key of Object.keys(S.out)){const [k,i]=key.split('|');
+ if(k==='stats')remote.stats=mergeStats(remote.stats,S.d.stats);else if(k==='marks'&&remote.marks[i]&&S.d.marks[i])remote.marks[i]=mergeMark(remote.marks[i],S.d.marks[i]);else if(remote[k]){if(S.d[k]&&S.d[k][i]!==undefined)remote[k][i]=S.d[k][i];else delete remote[k][i]}}return remote}
+// the "Saved" chip in the header
+function saveSt(full){const el=document.getElementById('save-st');if(!el)return;const n=S.pending();let c,t,tip;
+ if(full){c='bad';t='Not saved: browser storage full';tip='Free some space in this browser, then keep working.'}
+ else if(!S.db||!S.uid){c='loc';t='Saved on this device';tip='Sign in to keep your work in your account, on every device.'}
+ else if(!S.synced){c=n?'wait':'loc';t=n?'Waiting to save':'Saved on this device';tip='Your account is not reachable yet. Your work is kept in this browser and is sent as soon as it is.'}
+ else if(n&&(S.fails||!navigator.onLine)&&(S.late()||!navigator.onLine)){c='wait';t='Offline: '+n+' change'+(n>1?'s':'')+' waiting';tip='Kept in this browser and sent to your account automatically when the connection is back.'}
+ else if(S.busy||S.late()){c='busy';t='Saving…';tip='Sending your latest changes to your account.'}
+ else{c='ok';t='All changes saved';tip=n?'Saved in this browser; your newest changes reach your account within a few seconds.':'Everything is saved to your account.'}
+ el.className='save-st '+c;el.textContent=t;el.title=tip}
+addEventListener('online',()=>{S.fails=0;S.drain();saveSt()});setInterval(()=>saveSt(),3000);
+window.pbBeforeOut=async()=>{commitEdits();const end=Date.now()+6000;S.fails=0;while(S.pending()&&S.synced&&Date.now()<end){await S.drain();if(S.pending())await new Promise(r=>setTimeout(r,400))}};
+function lastTry(){commitEdits();if(!S.synced||!S.pending()||!window.PB_ACCOUNT||!PB_ACCOUNT.beacon)return;const base='data/users/'+S.uid,rows=[];
+ for(const key of Object.keys(S.out)){const [k,i]=key.split('|');const v=k==='stats'?S.d.stats:S.d[k]&&S.d[k][i];if(v===undefined)continue;const id=k==='stats'?'stats':k[0]+'_'+i;rows.push({path:base+'/'+id,coll:base,id,data:{kind:k,item:v}})}
+ PB_ACCOUNT.beacon(rows)} // the outbox keeps everything until a later visit confirms it, so nothing depends on this one
+addEventListener('pagehide',lastTry);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastTry()});addEventListener('offline',()=>saveSt());
+addEventListener('beforeunload',e=>{if(S.synced&&S.pending()){S.drain();e.preventDefault();e.returnValue=''}});
 function syncFail(e){if(e&&e.code==='invalid_argument'){S.synced=false;$('#sync-st').textContent='This browser (your account is view-only here)'}}
-S.load();
+S.load();saveSt();
 // every answer letter the USPTO accepted for a question (q.a plus any extra letters in q.aa)
 function accL(q){return [...new Set(((q.a||'')+(q.aa||'')).replace(/[^A-E]/g,''))].sort()}
 function okAns(q,k){return q.a==='*'||(!!k&&accL(q).includes(k))}
@@ -101,25 +143,33 @@ async function initSync(){
   const id=await user.id(); if(!id)return;
   // This browser's saved work belongs to one account (S.d._owner). Work saved under another account is dropped, never copied over.
   // Work saved before accounts existed (no owner) goes only to the admin, whose own browser it came from.
-  {const ow=S.d._owner;if((ow&&ow!==id)||(!ow&&!U.admin&&window.PB_CONFIG&&PB_CONFIG.requireSignIn)){S.d=Object.fromEntries(KINDS.map(k=>[k,{}]));}S.d._owner=id;S.saveLocal()}
+  {const ow=S.d._owner;if((ow&&ow!==id)||(!ow&&!U.admin&&window.PB_CONFIG&&PB_CONFIG.requireSignIn)){
+    // another account's unsent work stays in this browser under that account's id, for its next sign-in here
+    if(ow&&S.pending())try{localStorage.setItem(LK+'.'+ow,JSON.stringify(S.d));localStorage.setItem(OK_+'.'+ow,JSON.stringify({own:ow,q:S.out}))}catch(e){}
+    S.d=Object.fromEntries(KINDS.map(k=>[k,{}]));S.out={};}
+   // this account's own unsent work, kept here when it signed out or another account signed in
+   if(ow!==id)try{const sd=JSON.parse(localStorage.getItem(LK+'.'+id)||'null'),so=JSON.parse(localStorage.getItem(OK_+'.'+id)||'null');
+    if(sd&&so&&so.q){S.d=sd;KINDS.forEach(k=>{S.d[k]=S.d[k]||{}});S.out=so.q;}localStorage.removeItem(LK+'.'+id);localStorage.removeItem(OK_+'.'+id)}catch(e){}
+   S.d._owner=id;S.saveLocal();S.saveOut()}
   S.db=db;S.uid=id;U.id=id;initAsk();initNotifyCfg(db);initBilling(db);loadNews(db);initProfile();
   let first=true;const tm=setTimeout(()=>{if(first)$('#sync-st').textContent='This browser (account not reachable yet)'},10000);
   S.col().onSnapshot(async snap=>{
    if(snap.metadata.fromCache||S.firstBusy)return;
+   if(snap.metadata.at&&snap.metadata.at<(S.wStart||0))return; // asked before our own latest save: a newer copy follows
    const remote=Object.fromEntries(KINDS.map(k=>[k,{}]));
    snap.docs.forEach(d=>{const x=d.data();if(!x||!remote[x.kind])return;if(x.kind==='stats')remote.stats=x.item||{};else remote[x.kind][d.id.slice(2)]=x.item});
    if(first){first=false;S.firstBusy=true;let moved=0;clearTimeout(tm);S.synced=true;
      // the admin cleared this account's work: forget this browser's copy instead of sending it back up
-     {const rd=snap.docs.find(d=>d.id==='reset'),rt=rd&&rd.data()&&+rd.data().at||0;if(rt>(+S.d._reset||0)){S.d=Object.fromEntries(KINDS.map(k=>[k,{}]));S.d._owner=S.uid;S.d._reset=rt;S.saveLocal()}}
+     {const rd=snap.docs.find(d=>d.id==='reset'),rt=rd&&rd.data()&&+rd.data().at||0;if(rt>(+S.d._reset||0)){S.d=Object.fromEntries(KINDS.map(k=>[k,{}]));S.d._owner=S.uid;S.d._reset=rt;S.out={};S.saveLocal();S.saveOut()}}
      // first contact: copy anything saved only in this browser up to the account
-     for(const k of KINDS.filter(k=>k!=='stats'))for(const [i,o] of Object.entries(S.d[k])){const m=k==='prog'&&remote[k][i]?mergeProg(remote[k][i],o):null;if(m===null&&remote[k][i])continue;remote[k][i]=m||o;if(k!=='prog')moved++;try{await S.col().doc(k[0]+'_'+i).set({kind:k,item:remote[k][i]})}catch(e){syncFail(e);S.firstBusy=false;return}}
+     for(const k of KINDS.filter(k=>k!=='stats'))for(const [i,o] of Object.entries(S.d[k])){if(S.out[k+'|'+i])continue;const m=k==='prog'&&remote[k][i]?mergeProg(remote[k][i],o):null;if(m===null&&remote[k][i])continue;remote[k][i]=m||o;if(k!=='prog')moved++;try{await S.col().doc(k[0]+'_'+i).set({kind:k,item:remote[k][i]})}catch(e){syncFail(e);S.firstBusy=false;return}}
      for(const [q,s] of Object.entries(S.d.stats)){const r=remote.stats[q];if(!r||(s.c||0)+(s.w||0)>(r.c||0)+(r.w||0)){remote.stats[q]=s;moved++}}
-     if(Object.keys(remote.stats).length)S.col().doc('stats').set({kind:'stats',item:remote.stats}).catch(syncFail);
+     if(moved&&Object.keys(remote.stats).length){S.d.stats=remote.stats;S.mark('stats','*',0)}
      $('#sync-st').textContent=window.PB_ACCOUNT?'Your account, on every device':'Your Claude account, on every device';setTimeout(pubStats,1500);S.firstBusy=false;if(moved)setTimeout(()=>notify('Your progress from this browser was added to your account.'),800)}
-   for(const k of Object.keys(S.pend)){const [kind,id]=k.split('|');if(S.d[kind]&&S.d[kind][id])remote[kind][id]=S.d[kind][id]}
-   remote._owner=S.uid;remote._reset=S.d._reset;S.d=remote;S.saveLocal();refreshCounts();applyMode(true);rerenderData();prepFromUrl(true);
-  },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser'});
- }catch(e){}finally{known()}
+   keepPending(remote);
+   remote._owner=S.uid;remote._reset=S.d._reset;S.d=remote;if(!S.purged){S.purged=1;const old=Date.now()-30*864e5;setTimeout(()=>{for(const n of Object.values(S.d.notes))if(n&&n.gone&&n.gone<old)S.del('notes',n.id)},4000)}S.saveLocal();saveSt();if(S.pending())S.drain();refreshCounts();applyMode(true);rerenderData();prepFromUrl(true);
+  },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser';saveSt()});
+ }catch(e){}finally{known();saveSt()}
 }
 const U={user:null,id:null,owner:false,admin:false,known:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:50,pbFree:20,pbTrial:0,pbUp:280,pbUpMonths:6},SUB=null,BILL_OLD=false,BILL_IN=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
 const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','topics','videos','patterns','practice','flash','exams','notes','review'],pbLand={};
@@ -159,9 +209,10 @@ function rerenderData(){if(typeof renderProj==='function'&&curView==='upload')re
 function SC(){return GEN?(PG().proj||'local'):'pb'}
 function scOf(x){if(!x)return 'pb';if(x.sc)return x.sc;const r=String((x.ref&&x.ref.id)||x.id||'');return /^u:/.test(r)?'gen?':'pb'}
 function inSc(x){const s=scOf(x);return s==='gen?'?GEN:s===SC()}
-function scNotes(){return Object.values(S.d.notes).filter(inSc)}
+function scNotes(){return Object.values(S.d.notes).filter(n=>inSc(n)&&!n.gone)}
+function scGone(){return Object.values(S.d.notes).filter(n=>inSc(n)&&n.gone).sort((a,b)=>b.gone-a.gone)}
 function scReview(){return Object.entries(S.d.review).filter(([i,x])=>inSc(x))}
-function reScope(from,to){for(const k of ['notes','review'])for(const [i,x] of Object.entries(S.d[k]))if(x&&x.sc===from)S.put(k,i,{...x,sc:to})}
+function reScope(from,to){for(const k of ['notes','review','marks'])for(const [i,x] of Object.entries(S.d[k]))if(x&&x.sc===from)S.put(k,i,{...x,sc:to})}
 function refreshCounts(){$('#c-notes').textContent=scNotes().length;$('#c-review').textContent=scReview().length}
 
 // ───────── progress ─────────
@@ -467,13 +518,13 @@ function approach(q){
 function renderQ(){
  const q=P.qs[P.i];if(P.cq!==q.id&&!(P.mode==='study'&&P.ans[q.id]!==undefined))clockGo(q.id);else if(P.cq!==q.id){clockStop();P.cq=q.id}
  const a=P.ans[q.id],study=P.mode==='study',hasC=q.c&&Object.keys(q.c).length>1,show=study&&a!==undefined,lock=!study&&!P.done&&a!==undefined;
- const right=x=>okAns(q,x);P.xo=P.xo||{};P.hl=P.hl||{};const xo=P.xo[q.id]||{},hl=P.hl[q.id]||{};
+ const right=x=>okAns(q,x);P.xo=P.xo||{};P.hl=P.hl||{};const xo=P.xo[q.id]||{};if(P.hl[q.id])hlLegacy(q);
  let ch='';
  if(hasC)ch=chOrder(q).map(k=>[k,q.c[k]]).map(([k,v])=>{let cls='';if(show){if(right(k)&&(k===a||q.a!=='*'))cls='ok';if(k===a&&!right(k))cls='bad'}else if(k===a)cls='sel';const x=!show&&xo[k];return `<div class="chrow"><button class="choice ${cls} ${x?'xo':''}" data-k="${k}" ${show||lock?'disabled':''}><b>${k}</b><span>${esc(v)}</span></button>${show||lock?'':`<button class="xbtn" data-xo="${k}" title="${x?'Bring this choice back':'Cross out this choice'}" aria-label="${x?'Undo cross out of':'Cross out'} choice ${k}">${x?'↺':'✕'}</button>`}</div>`}).join('')+(lock?'<div class="small muted lockmsg">Your answer is locked until you finish this exam, so it cannot be changed.</div>':'');
  else ch=show?'':`<button class="btn btn-ghost" id="q-reveal">Reveal answer</button>`;
  let ex='';
  if(show){const ok=hasC?right(a):a==='self-ok';
-  ex=`<div class="expl ${ok?'':'bad'}"><b>${hasC?(ok?'Correct.':'Not quite.')+(q.a==='*'?' The USPTO accepted every answer for this question.':q.a?(accL(q).length>1?` The USPTO accepted ${ansTxt(q)}.`:` The answer is (${q.a}).`):''):'Answer'}</b>${explain(q)}${P.timed&&P.qt[q.id]?`<div class="small" style="margin-top:8px"><b>Your time:</b> ${fmtT(P.qt[q.id]/1000)} ${P.qt[q.id]/1000>TARGET?'(over the 3:36 exam pace)':'(within the exam pace)'}</div>`:''}</div>`;
+  ex=`<div class="expl ${ok?'':'bad'}" data-hl="e"><b>${hasC?(ok?'Correct.':'Not quite.')+(q.a==='*'?' The USPTO accepted every answer for this question.':q.a?(accL(q).length>1?` The USPTO accepted ${ansTxt(q)}.`:` The answer is (${q.a}).`):''):'Answer'}</b>${explain(q)}${P.timed&&P.qt[q.id]?`<div class="small" style="margin-top:8px"><b>Your time:</b> ${fmtT(P.qt[q.id]/1000)} ${P.qt[q.id]/1000>TARGET?'(over the 3:36 exam pace)':'(within the exam pace)'}</div>`:''}</div>`;
   if(!hasC&&a==='reveal')ex+=`<div class="row" style="margin-top:10px"><button class="btn btn-green btn-sm" data-self="ok">I got it right</button><button class="btn btn-red btn-sm" data-self="bad">I got it wrong</button></div>`;}
  const flagged=!!S.d.review['q_'+q.id]&&inSc(S.d.review['q_'+q.id]);
  P.miShow=P.miShow||{};const miS=(PG().mi||{})[q.id];if(q.mi&&study&&show&&miS&&P.miShow[q.id]===undefined)P.miShow[q.id]=true;
@@ -483,15 +534,15 @@ function renderQ(){
  const fkOpen=!!(P.fkShow&&P.fkShow[q.id]),fkHas=!!(q.fk||q.fs),fkL=GEN?'Where to find it':'Find it in the MPEP';
  const fkBtn=fkHas?`<button class="hbtn hbtn-fk" id="q-fk" aria-pressed="${fkOpen?'true':'false'}" aria-expanded="${fkOpen?'true':'false'}" title="Where to look this up, and a phrase to type in the search box">🔎 ${fkL}</button>`:'';
  const fkBox=fkHas&&fkOpen?`<div class="fkbox" role="note" aria-label="${fkL}"><div class="fk-h"><b>🔎 ${fkL}</b></div>${q.fs?`<div class="fk-r"><span class="fk-l">Where to look</span><span>${esc(q.fs)}</span></div>`:''}${q.fk?`<div class="fk-r"><span class="fk-l">Search for</span><span class="fk-k">“${esc(q.fk)}”</span><button class="btn btn-ghost btn-sm" id="q-fk-copy" data-k="${esc(q.fk)}">Copy</button></div>`:''}${GEN?'':`<p class="small muted" style="margin:6px 0 0">Type the phrase into the search box of the MPEP the exam gives you (Ninth Edition, Revision 01.2024).${/CFR|U\.S\.C|USC|PCT/.test(q.fs||'')?' Rules (37 CFR) are in Appendix R, the patent laws (35 U.S.C.) in Appendix L, and the PCT in Appendix T.':''}</p>`}</div>`:'';
-  const miBox=miOpen?`<div class="mibox" role="note" aria-label="Main idea"><div class="mi-h"><b>💡 Main idea</b>${show||P.done?'':'<span class="small muted">This tells you the answer.</span>'}</div><div class="mi-t">${esc(q.mi)}</div>${P.mode==='study'||P.done?`<div class="mi-r"><span class="small muted">${miS?(miS.ok?'Last time you said you had it.':'Last time you asked to be reminded.')+' ':''}Will you remember it?</span><button class="hbtn${miS&&miS.ok?' on':''}" data-mi="ok">Got it</button><button class="hbtn${miS&&!miS.ok?' on':''}" data-mi="no">Not yet, remind me</button></div>`:''}</div>`:'';
+  const miBox=miOpen?`<div class="mibox" role="note" aria-label="Main idea"><div class="mi-h"><b>💡 Main idea</b>${show||P.done?'':'<span class="small muted">This tells you the answer.</span>'}</div><div class="mi-t" data-hl="mi">${esc(q.mi)}</div>${P.mode==='study'||P.done?`<div class="mi-r"><span class="small muted">${miS?(miS.ok?'Last time you said you had it.':'Last time you asked to be reminded.')+' ':''}Will you remember it?</span><button class="hbtn${miS&&miS.ok?' on':''}" data-mi="ok">Got it</button><button class="hbtn${miS&&!miS.ok?' on':''}" data-mi="no">Not yet, remind me</button></div>`:''}</div>`:'';
  const top=P.mode==='exam'?`<div class="row" style="justify-content:space-between;margin-top:16px"><span class="pill amber">${P.final?'Final exam '+P.final:'Timed session'} · ${Object.keys(P.ans).length} of ${P.qs.length} answered</span><label class="chk mi-opt small" title="Off at the start of every timed session and final. When on, each question gets a Main idea button, which shows the answer."><input type="checkbox" id="q-mi-opt" ${P.miOpt?'checked':''}> Main idea help</label><span><span class="small muted">Time left </span><span class="timer" id="p-timer">${fmtT(P.limit-clockMs()/1000)}</span></span><button class="btn btn-red btn-sm" id="q-finish">Finish and score</button></div><div class="palette">${P.qs.map((x,i)=>`<button data-i="${i}" class="${P.ans[x.id]!==undefined?'done':''} ${i===P.i?'cur':''} ${P.fl[x.id]?'flag':''}" aria-label="Question ${i+1}">${i+1}</button>`).join('')}</div>`:'';
  const nAns=Object.keys(P.ans).length,pc=Math.round(nAns/P.qs.length*100);
  if(QH_Q&&QH_Q!==q.id)qhClose();
  $('#p-area').innerHTML=top+(canEditQ(q)?`<div class="q-edbar"><button class="btn btn-ghost btn-sm" id="q-ed" data-qid="${esc(q.id)}" aria-expanded="${QH_Q===q.id}">${QH_Q===q.id?'Close the editor':'✏️ Edit this question'}</button><span class="small muted">${q.exam.startsWith('u:')?(U.admin&&isPage(curProj())?'Only you see this. Press Save page for students afterwards.':'Only you see this button, because you made this exam.'):'Only you see this. Changes go to every student.'}</span></div>`:'')+`<div class="q-card">
   ${setBar(pc,nAns)}
   <div class="q-top"><b class="q-num">Question ${P.i+1}<span class="muted" style="font-weight:500"> of ${P.qs.length}</span></b><span class="q-topic">${esc(TN[q.t]||q.t||'Uploaded question')}</span><span>${P.final?'':esc(qLabel(q))}</span>${lawPill(q)}<span class="small muted" id="q-saved" title="Your answers, highlights, cross-outs and time are saved as you go. If the page closes, press Continue on Start here or Practice to pick up where you left off." style="margin-left:auto;color:var(--green)"></span></div>
-  ${q.f?`<div class="facts-box"><b>Facts for this question</b><br><span data-hl="f">${hlText(q.f,hl.f)}</span></div>`:''}
-  ${timerBar(q)}${miNudge}${study||P.done?`<div class="helps" role="group" aria-label="Help with this question"><span class="helps-l">Stuck?</span>${miBtn}${fkBtn}${q.pl?`<button class="hbtn" id="q-plain" aria-pressed="${P.plainOn?'true':'false'}">Say it simply</button>`:''}<button class="hbtn" id="q-ap" aria-pressed="${P.apOn?'true':'false'}">How to approach it</button>${hasC?`<button class="hbtn" id="q-cmp-b" aria-pressed="${P.cmp===q.id?'true':'false'}">Compare similar</button>`:''}</div>${miBox}${fkBox}${q.pl&&P.plainOn?`<div class="plainbox"><div class="plain-h"><b>In plain words</b><span class="small muted">The real exam uses the original wording below.</span></div>${esc(q.pl)}</div>`:''}${P.apOn?approach(q):''}`:(P.miOpt&&(q.mi||fkHas)?`<div class="helps" role="group" aria-label="Help with this question"><span class="helps-l">Help:</span>${q.mi?miBtn:''}${fkBtn}</div>${miBox}${fkBox}`:'')}<div class="q-text" data-hl="q">${hlText(q.q,hl.q)}</div>${hasC&&!show?`<div class="qtools small muted">Select words in the question to highlight them. Press ✕ to cross out a choice you have ruled out.${(hl.q||[]).length||(hl.f||[]).length||Object.values(xo).some(Boolean)?' <button class="btn btn-ghost btn-sm" id="q-clr">Clear marks</button>':''}</div>`:''}${ch}${ex}
+  ${q.f?`<div class="facts-box"><b>Facts for this question</b><br><span data-hl="f">${esc(q.f)}</span></div>`:''}
+  ${timerBar(q)}${miNudge}${study||P.done?`<div class="helps" role="group" aria-label="Help with this question"><span class="helps-l">Stuck?</span>${miBtn}${fkBtn}${q.pl?`<button class="hbtn" id="q-plain" aria-pressed="${P.plainOn?'true':'false'}">Say it simply</button>`:''}<button class="hbtn" id="q-ap" aria-pressed="${P.apOn?'true':'false'}">How to approach it</button>${hasC?`<button class="hbtn" id="q-cmp-b" aria-pressed="${P.cmp===q.id?'true':'false'}">Compare similar</button>`:''}</div>${miBox}${fkBox}${q.pl&&P.plainOn?`<div class="plainbox"><div class="plain-h"><b>In plain words</b><span class="small muted">The real exam uses the original wording below.</span></div>${esc(q.pl)}</div>`:''}${P.apOn?approach(q):''}`:(P.miOpt&&(q.mi||fkHas)?`<div class="helps" role="group" aria-label="Help with this question"><span class="helps-l">Help:</span>${q.mi?miBtn:''}${fkBtn}</div>${miBox}${fkBox}`:'')}<div class="q-text" data-hl="q">${esc(q.q)}</div>${hasC&&!show?`<div class="qtools small muted">Select words in the question or the explanation to highlight them; they are saved to your notes. Press ✕ to cross out a choice you have ruled out.${mkLive(S.d.marks[q.id]).hl.length||Object.values(xo).some(Boolean)?' <button class="btn btn-ghost btn-sm" id="q-clr">Clear marks</button>':''}</div>`:''}${ch}${ex}
   <div class="q-actions">
    <button class="btn btn-ghost btn-sm" id="q-prev" ${P.i?'':'disabled'}>Previous</button>
    <button class="btn btn-blue btn-sm" id="q-next">${P.i<P.qs.length-1?'Next question':(P.mode==='exam'?'Finish and score':'Done')}</button>
@@ -500,26 +551,74 @@ function renderQ(){
    <button class="btn btn-ghost btn-sm" id="q-topic">Add to my topic</button>
    ${P.mode==='exam'?`<button class="btn btn-ghost btn-sm" id="q-mark">${P.fl[q.id]?'Unmark':'Mark to revisit'}</button>`:''}
    ${q.t&&TN[q.t]&&study?`<button class="btn btn-ghost btn-sm" id="q-vid">Watch the ${esc(TN[q.t].split(' (')[0].toLowerCase())} video</button>`:''}
-  </div><div id="q-tpick"></div><div id="q-cmp" class="cmp" hidden></div></div>`;
+  </div>${qMarksRow(q)}<div id="q-tpick"></div><div id="q-cmp" class="cmp" hidden></div></div>`;
+ paintMarks(q);
  if(P.cmp===q.id&&(study||P.done))renderCompare(q,true);updAskCtx();saveSess();const sv=$('#q-saved');if(sv)sv.textContent='✓ Saved';}
 // highlighting and crossing out
-function hlText(t,rs){if(!rs||!rs.length)return esc(t);const m=[...rs].sort((a,b)=>a[0]-b[0]);let out='',p=0;for(const [a,b] of m){if(b<=p)continue;const s0=Math.max(a,p);out+=esc(t.slice(p,s0))+`<mark class="hl" data-r="${s0}">${esc(t.slice(s0,b))}</mark>`;p=b}return out+esc(t.slice(p))}
+
+// ───────── highlights and labels on questions, saved for good (S.d.marks, one record per question) ─────────
+// Each highlight keeps the words it covers and a little text on each side, so it finds its place again after the
+// admin edits the question. If its words are gone, it still shows on the Notes page, marked "text changed".
+// Removing one leaves a dated marker (del), so a second device that still has it does not bring it back.
+const HLC={y:'Yellow',g:'Green',b:'Blue',p:'Pink'};
+function mkLive(m){return {hl:(m&&m.hl||[]).filter(h=>!h.del),tags:(m&&m.tags||[]).filter(x=>!x.del)}}
+function byAt(a,b){return (a.at||0)>=(b.at||0)?a:b}
+function mergeMark(r,l){const hl={},tg={};for(const h of [...(r.hl||[]),...(l.hl||[])])hl[h.id]=hl[h.id]?byAt(hl[h.id],h):h;
+ for(const x of [...(r.tags||[]),...(l.tags||[])]){const k=x.n.toLowerCase();tg[k]=tg[k]?byAt(tg[k],x):x}
+ return {...r,...l,hl:Object.values(hl),tags:Object.values(tg),up:Math.max(r.up||0,l.up||0)}}
+function mkSave(qid,fn){const q=BYID[qid]||(P&&P.qs&&P.qs.find(x=>x.id===qid));const old=S.d.marks[qid];
+ const m=old?JSON.parse(JSON.stringify(old)):{qid,hl:[],tags:[],at:Date.now()};m.hl=m.hl||[];m.tags=m.tags||[];m.sc=m.sc||SC();if(q){m.label='Question: '+qLabel(q);m.qt=q.q.slice(0,160)}
+ fn(m);const old30=Date.now()-30*864e5;m.hl=m.hl.filter(h=>!h.del||h.at>old30);m.tags=m.tags.filter(x=>!x.del||x.at>old30);m.up=Date.now();
+ if(!m.hl.length&&!m.tags.length)S.del('marks',qid);else S.put('marks',qid,m)}
+function hlFind(T,h){if(!h.t)return -1;let best=-1,bs=-1,i=T.indexOf(h.t);
+ while(i>=0){let s=0;const pre=h.pre||'',post=h.post||'';for(let k=1;k<=pre.length&&T[i-k]===pre[pre.length-k];k++)s++;for(let k=0;k<post.length&&T[i+h.t.length+k]===post[k];k++)s++;if(s>bs){bs=s;best=i}i=T.indexOf(h.t,i+1)}
+ return best}
+function hlAdd(q,kind,T,a,b,c){const id=uid8(),now=Date.now();
+ mkSave(q.id,m=>{for(const h of m.hl)if(!h.del&&h.k===kind){const p=hlFind(T,h);if(p>=a&&p+h.t.length<=b){h.del=1;h.at=now}}
+  m.hl.push({id,k:kind,t:T.slice(a,b),pre:T.slice(Math.max(0,a-24),a),post:T.slice(b,b+24),c,at:now})})}
+function hlRemove(q,hid){const h=(S.d.marks[q.id]&&S.d.marks[q.id].hl||[]).find(x=>x.id===hid);if(!h)return;
+ mkSave(q.id,m=>{const x=m.hl.find(y=>y.id===hid);if(x){x.del=1;x.at=Date.now()}});renderQ();
+ notify('Highlight removed.','',()=>{mkSave(q.id,m=>{const x=m.hl.find(y=>y.id===hid);if(x){delete x.del;x.at=Date.now()}});if(P&&P.qs[P.i]&&P.qs[P.i].id===q.id)renderQ()})}
+function hlLegacy(q){const old=P.hl[q.id];delete P.hl[q.id];const src={q:q.q,f:q.f||''};const now=Date.now();
+ const add=[];for(const [k,rs] of Object.entries(old||{}))for(const [a,b] of rs||[]){const T=src[k];if(!T||b<=a)continue;add.push({id:uid8(),k,t:T.slice(a,b),pre:T.slice(Math.max(0,a-24),a),post:T.slice(b,b+24),c:'y',at:now})}
+ if(add.length)mkSave(q.id,m=>{for(const h of add)if(!m.hl.some(x=>!x.del&&x.k===h.k&&x.t===h.t))m.hl.push(h)})}
+// wrap the characters a..b of an element's text in <mark>, across any tags inside it
+function wrapRange(el,a,b,c,id){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n=0,node;const parts=[];
+ while((node=w.nextNode())){const L=node.length,s=Math.max(a,n),e=Math.min(b,n+L);if(s<e&&!node.parentElement.closest('button'))parts.push([node,s-n,e-n]);n+=L;if(n>=b)break}
+ for(const [nd,s,e] of parts){let x=nd;if(s>0)x=x.splitText(s);if(e-s<x.length)x.splitText(e-s);const m=document.createElement('mark');m.className='hl c-'+c;m.dataset.hid=id;m.title='Click to remove this highlight';x.parentNode.insertBefore(m,x);m.appendChild(x)}}
+function paintMarks(q){const ml=mkLive(S.d.marks[q.id]).hl;if(!ml.length)return;
+ $('#p-area').querySelectorAll('[data-hl]').forEach(el=>{const T=el.textContent;ml.filter(h=>h.k===el.dataset.hl).map(h=>[hlFind(T,h),h]).filter(([p])=>p>=0).sort((x,y)=>y[0]-x[0]).forEach(([p,h])=>wrapRange(el,p,p+h.t.length,h.c||'y',h.id))})}
+// labels
+function allTags(){const s=new Map();for(const m of Object.values(S.d.marks))if(m&&inSc(m))for(const x of mkLive(m).tags)s.set(x.n.toLowerCase(),x.n);for(const n of scNotes())for(const x of (n.tags||[]).filter(y=>!y.del))s.set(x.n.toLowerCase(),x.n);return [...s.values()].sort((a,b)=>a.localeCompare(b))}
+function tagChoices(){const s=new Map(STARTER_TAGS.map(x=>[x.toLowerCase(),x]));for(const x of allTags())s.set(x.toLowerCase(),x);return [...s.values()]}
+const STARTER_TAGS=['Review again','Must know','Confusing','Guessed'];
+function cleanTag(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,40)}
+function tagSet(qid,name,on){name=cleanTag(name);if(!name)return;mkSave(qid,m=>{const k=name.toLowerCase(),x=m.tags.find(y=>y.n.toLowerCase()===k);if(x){x.del=on?undefined:1;if(on)delete x.del;x.at=Date.now();if(on)x.n=name}else if(on)m.tags.push({n:name,at:Date.now()})})}
+function tagFromInput(q){const i=$('#q-tag');if(!i)return;const v=cleanTag(i.value);if(!v){i.focus();return}tagSet(q.id,v,true);renderQ();setTimeout(()=>{const j=$('#q-tag');j&&j.focus()},0)}
+function qNotes(qid){return scNotes().filter(n=>n.ref&&n.ref.k==='q'&&n.ref.id===qid).sort((a,b)=>b.up-a.up)}
+function qMarksRow(q){const lv=mkLive(S.d.marks[q.id]),ns=qNotes(q.id);
+ return `<div class="q-marks"><div class="qm-row"><span class="qm-l">Labels</span>${lv.tags.map(x=>`<span class="tag">${esc(x.n)}<button type="button" data-untag="${esc(x.n)}" aria-label="Remove the label ${esc(x.n)}">×</button></span>`).join('')}${STARTER_TAGS.filter(x=>!lv.tags.some(y=>y.n.toLowerCase()===x.toLowerCase())).map(x=>`<button type="button" class="qtag-q" data-qtag="${esc(x)}">+ ${esc(x)}</button>`).join('')}<span class="qm-add"><input type="text" id="q-tag" list="q-tag-list" maxlength="40" placeholder="Add a label" aria-label="Add a label to this question"><button type="button" class="btn btn-ghost btn-sm" id="q-tag-add">Add</button></span><datalist id="q-tag-list">${tagChoices().map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>`+
+  (lv.hl.length||ns.length?`<div class="qm-row small muted">${lv.hl.length?`${lv.hl.length} highlight${lv.hl.length>1?'s':''} saved to your notes. `:''}${ns.length?'Your notes on this question: '+ns.slice(0,3).map(n=>`<a href="#notes" data-open-note="${n.id}">${esc(n.title)}</a>`).join(', ')+(ns.length>3?' and '+(ns.length-3)+' more':''):''}</div>`:'')+`</div>`}
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='q-tag'&&e.key==='Enter'&&P){e.preventDefault();tagFromInput(P.qs[P.i])}});
 function offIn(el,node,off){let n=0;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let c;while((c=w.nextNode())){if(c===node)return n+off;n+=c.length}return n}
-function addHl(kind,a,b){const q=P.qs[P.i];const h=P.hl[q.id]=P.hl[q.id]||{};let rs=(h[kind]||[]).concat([[a,b]]).sort((x,y)=>x[0]-y[0]);const m=[];for(const r of rs){const l=m[m.length-1];if(l&&r[0]<=l[1])l[1]=Math.max(l[1],r[1]);else m.push([...r])}h[kind]=m}
 function hlPop(){const pop=$('#hlpop');const sel=getSelection();if(!P||!sel||sel.isCollapsed||!sel.rangeCount){pop.hidden=true;return}
  const r=sel.getRangeAt(0);const el=r.commonAncestorContainer.nodeType===1?r.commonAncestorContainer.closest('[data-hl]'):r.commonAncestorContainer.parentElement.closest('[data-hl]');
  if(!el||!$('#p-area').contains(el)){pop.hidden=true;return}
  let a=offIn(el,r.startContainer,r.startOffset),b=offIn(el,r.endContainer,r.endOffset);const T=el.textContent;while(a>0&&/\w/.test(T[a-1]))a--;while(b<T.length&&/\w/.test(T[b]))b++;if(b-a<1){pop.hidden=true;return}
- const rc=r.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(innerWidth-130,rc.left+rc.width/2-55))+'px';pop.style.top=Math.max(8,rc.top-44)+'px';pop.hidden=false;pop._hl={kind:el.dataset.hl,a,b}}
+ const rc=r.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(innerWidth-190,rc.left+rc.width/2-90))+'px';pop.style.top=Math.min(innerHeight-50,Math.max(8,rc.top-48))+'px';pop.hidden=false;pop._hl={kind:el.dataset.hl,a,b}}
 document.addEventListener('selectionchange',()=>{clearTimeout(hlPop.t);hlPop.t=setTimeout(hlPop,120)});
 $('#hlpop').addEventListener('mousedown',e=>e.preventDefault());
-$('#hlpop').onclick=()=>{const h=$('#hlpop')._hl;if(!h||!P)return;addHl(h.kind,h.a,h.b);getSelection().removeAllRanges();$('#hlpop').hidden=true;renderQ()};
+$('#hlpop').onclick=e=>{const b=e.target.closest('[data-c]'),h=$('#hlpop')._hl;if(!b||!h||!P)return;const el=$('#p-area').querySelector(`[data-hl="${h.kind}"]`);if(!el)return;hlAdd(P.qs[P.i],h.kind,el.textContent,h.a,h.b,b.dataset.c);getSelection().removeAllRanges();$('#hlpop').hidden=true;renderQ()};
 addEventListener('scroll',()=>{if(!$('#hlpop').hidden)hlPop()},{passive:true});
 $('#p-area').addEventListener('click',e=>{
  if(!P)return;const q=P.qs[P.i],t=e.target;
  const xb=t.closest('[data-xo]');if(xb){const k=xb.dataset.xo;const o=P.xo[q.id]=P.xo[q.id]||{};if(P.mode==='exam'&&P.ans[q.id]!==undefined)return;o[k]=!o[k];renderQ();return}
- const mk=t.closest('mark.hl');if(mk&&getSelection().isCollapsed){const el=mk.closest('[data-hl]'),h=P.hl[q.id]||{},a=+mk.dataset.r;h[el.dataset.hl]=(h[el.dataset.hl]||[]).filter(r=>!(a>=r[0]&&a<r[1]));renderQ();return}
- if(t.id==='q-clr'){delete P.hl[q.id];delete P.xo[q.id];renderQ();return}
+ const mk=t.closest('mark.hl');if(mk&&getSelection().isCollapsed){hlRemove(q,mk.dataset.hid);return}
+ if(t.id==='q-clr'){delete P.hl[q.id];delete P.xo[q.id];const had=mkLive(S.d.marks[q.id]).hl.length;if(had)mkSave(q.id,m=>{m.hl.forEach(h=>{if(!h.del){h.del=1;h.at=Date.now()}})});renderQ();return}
+ const qt=t.closest('[data-qtag]');if(qt){tagSet(q.id,qt.dataset.qtag,true);renderQ();return}
+ const ut=t.closest('[data-untag]');if(ut){tagSet(q.id,ut.dataset.untag,false);renderQ();return}
+ if(t.id==='q-tag-add'){tagFromInput(q);return}
+ const on=t.closest('[data-open-note]');if(on){curNote=on.dataset.openNote;nTab='notes';go('notes');return}
  const c=t.closest('.choice');if(c&&!c.disabled){const k=c.dataset.k;if(!pbCanAnswer(q)){pbPay('questions');return}
    if(P.mode==='study'){clockStop();P.ans[q.id]=k;if(q.a)S.stat(q.id,okAns(q,k),k,P.timed?P.qt[q.id]:0);if(!GEN&&!pbOk())setTimeout(pbGate,0)}else if(P.ans[q.id]===undefined)P.ans[q.id]=k;renderQ();return}
  const pi=t.closest('.palette button');if(pi){P.i=+pi.dataset.i;renderQ();return}
@@ -634,27 +733,70 @@ function openRef(r){if(!r)return;
 
 // ───────── notes ─────────
 let drawerRef=null,curNote=null;
-function openDrawer(ref,title,body){drawerRef=ref;$('#d-ref').textContent=ref?ref.label:'General note';$('#d-title').value=title||'';$('#d-body').value=body||'';$('#drawer').classList.add('open');setTimeout(()=>$('#d-body').focus(),50)}
+function openDrawer(ref,title,body){drawerRef=ref;$('#d-ref').textContent=ref?ref.label:'General note';$('#d-title').value=title||'';$('#d-body').value=body||'';
+ // a note typed here but never saved (tab closed, page reloaded) comes back the next time this box opens for the same thing
+ try{const dr=JSON.parse(localStorage.getItem('pbsc.draft')||'null');if(dr&&dr.own===(S.d._owner||'')&&(dr.lab||'')===(ref?ref.label:'')&&(dr.b||dr.t)&&dr.b!==body){$('#d-title').value=dr.t||'';$('#d-body').value=dr.b||'';setTimeout(()=>notify('Your unsaved note is back. Press Save to keep it.'),100)}}catch(e){}$('#drawer').classList.add('open');setTimeout(()=>$('#d-body').focus(),50)}
 $('#d-close').onclick=()=>$('#drawer').classList.remove('open');
+['#d-title','#d-body'].forEach(s=>$(s).addEventListener('input',()=>{try{localStorage.setItem('pbsc.draft',JSON.stringify({own:S.d._owner||'',lab:drawerRef?drawerRef.label:'',t:$('#d-title').value,b:$('#d-body').value}))}catch(e){}}));
 $('#d-save').onclick=()=>{const b=$('#d-body').value.trim(),t=$('#d-title').value.trim();if(!b&&!t){notify('Write something first.','warn');return}
- const id=uid8();S.put('notes',id,{id,title:t||'Untitled note',body:b,ref:drawerRef,sc:SC(),at:Date.now(),up:Date.now()});$('#drawer').classList.remove('open');notify('Saved to My notes.');if(curView==='exams')renderPdfNotes()};
+ const id=uid8();S.put('notes',id,{id,title:t||'Untitled note',body:b,ref:drawerRef,sc:SC(),at:Date.now(),up:Date.now()});try{localStorage.removeItem('pbsc.draft')}catch(e){}$('#drawer').classList.remove('open');notify('Saved to My notes.');if(curView==='exams')renderPdfNotes()};
+let nTab='notes',nF={tag:'',c:''};
+const HLW={q:'Question',f:'Facts',e:'Explanation',mi:'Main idea',pl:'Plain words'};
+function liveTags(n){return (n&&n.tags||[]).filter(x=>!x.del)}
 function renderNotes(){const s=$('#n-search').value.toLowerCase();
- const ns=scNotes().filter(n=>!s||(n.title+' '+n.body+' '+(n.ref?n.ref.label:'')).toLowerCase().includes(s)).sort((a,b)=>b.up-a.up);
- $('#n-list').innerHTML=ns.length?ns.map(n=>`<div class="nitem ${curNote===n.id?'cur':''}" data-n="${n.id}" tabindex="0"><h4>${esc(n.title)}</h4>${n.ref?`<span class="ref">${esc(n.ref.label)}</span>`:''}<p>${esc(n.body)}</p></div>`).join(''):'<div class="empty card">No notes yet. Use "Send to my notes" on a question, "Add note" under a video, or New note.</div>';
- if(curNote&&!(S.d.notes[curNote]&&inSc(S.d.notes[curNote])))curNote=null;const n=S.d.notes[curNote];
- if(n&&$('#n-edit').contains(document.activeElement)&&$('#ne-t'))return;
- $('#n-edit').innerHTML=n?`<div class="card"><input type="text" id="ne-t" value="${esc(n.title)}" aria-label="Note title">${n.ref?`<button class="ref" id="ne-ref">${esc(n.ref.label)}: open</button>`:''}<textarea id="ne-b" rows="16" style="margin-top:8px" aria-label="Note text">${esc(n.body)}</textarea><div class="row" style="margin-top:8px;justify-content:space-between"><span class="small muted">Saved automatically · ${fmtD(n.up)}</span><button class="btn btn-ghost btn-sm" id="ne-del">Delete note</button></div></div>`:(ns.length?'<div class="empty card">Pick a note to read or edit it.</div>':'');}
+ document.querySelectorAll('[data-ntab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.ntab===nTab?'true':'false'));$('#n-notes').hidden=nTab!=='notes';$('#n-marks').hidden=nTab!=='marks';
+ const tags=allTags();if(nF.tag&&!tags.some(x=>x.toLowerCase()===nF.tag.toLowerCase()))nF.tag='';
+ $('#n-filt').innerHTML=(tags.length?`<span class="small muted">Labels:</span><button type="button" class="fchip" data-nf-tag="" aria-pressed="${!nF.tag}">All</button>`+tags.map(x=>`<button type="button" class="fchip" data-nf-tag="${esc(x)}" aria-pressed="${nF.tag.toLowerCase()===x.toLowerCase()}">${esc(x)}</button>`).join(''):'')+
+  (nTab==='marks'?`<span class="small muted" style="margin-left:${tags.length?'10px':'0'}">Colours:</span><button type="button" class="fchip" data-nf-c="" aria-pressed="${!nF.c}">All</button>`+Object.entries(HLC).map(([k,v])=>`<button type="button" class="fchip" data-nf-c="${k}" aria-pressed="${nF.c===k}"><span class="sw c-${k}"></span>${v}</button>`).join(''):'');
+ if(nTab==='marks'){renderMarks(s);return}
+ const hasT=n=>!nF.tag||liveTags(n).some(x=>x.n.toLowerCase()===nF.tag.toLowerCase());
+ const ns=scNotes().filter(n=>hasT(n)&&(!s||(n.title+' '+n.body+' '+(n.ref?n.ref.label:'')+' '+liveTags(n).map(x=>x.n).join(' ')).toLowerCase().includes(s))).sort((a,b)=>b.up-a.up);
+ $('#n-list').innerHTML=ns.length?ns.map(n=>`<div class="nitem ${curNote===n.id?'cur':''}" data-n="${n.id}" tabindex="0"><h4>${esc(n.title)}</h4>${n.ref?`<span class="ref">${esc(n.ref.label)}</span>`:''}<p>${esc(n.body)}</p>${liveTags(n).length?`<div class="tags">${liveTags(n).map(x=>`<span class="tag plain">${esc(x.n)}</span>`).join('')}</div>`:''}</div>`).join(''):`<div class="empty card">${nF.tag||s?'No notes match. Clear the search or pick All.':'No notes yet. Use "Send to my notes" on a question, "Add note" under a video, or New note.'}</div>`;
+ if(curNote&&!(S.d.notes[curNote]&&inSc(S.d.notes[curNote])&&!S.d.notes[curNote].gone))curNote=null;
+ const gn=scGone();if(gn.length)$('#n-list').insertAdjacentHTML('beforeend',`<details class="ngone"><summary class="small muted">Recently deleted (${gn.length})</summary>${gn.map(g=>`<div class="nitem" style="cursor:default"><h4>${esc(g.title)}</h4><p>${esc(g.body)}</p><div class="row" style="margin-top:6px"><span class="small muted">Deleted ${fmtD(g.gone)}. Removed for good after 30 days.</span><button type="button" class="btn btn-ghost btn-sm" data-n-back="${g.id}">Put back</button></div></div>`).join('')}</details>`);const n=S.d.notes[curNote];
+ if(n&&$('#n-edit').contains(document.activeElement)&&$('#ne-t')&&document.activeElement.id!=='ne-tag'){const tg=$('#ne-tags');if(tg)tg.innerHTML=neTags(n);return}
+ $('#n-edit').innerHTML=n?`<div class="card"><input type="text" id="ne-t" value="${esc(n.title)}" aria-label="Note title">${n.ref?`<button class="ref" id="ne-ref">${esc(n.ref.label)}: open</button>`:''}<textarea id="ne-b" rows="16" style="margin-top:8px" aria-label="Note text">${esc(n.body)}</textarea><div class="qm-row" style="margin-top:8px"><span class="qm-l">Labels</span><span id="ne-tags">${neTags(n)}</span><span class="qm-add"><input type="text" id="ne-tag" list="ne-tag-list" maxlength="40" placeholder="Add a label" aria-label="Add a label to this note"><button type="button" class="btn btn-ghost btn-sm" id="ne-tag-add">Add</button></span><datalist id="ne-tag-list">${tagChoices().map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="row" style="margin-top:8px;justify-content:space-between"><span class="small muted">Saved automatically · ${fmtD(n.up)}</span><button class="btn btn-ghost btn-sm" id="ne-del">Delete note</button></div></div>`:(ns.length?'<div class="empty card">Pick a note to read or edit it.</div>':'');}
+function neTags(n){return liveTags(n).map(x=>`<span class="tag">${esc(x.n)}<button type="button" data-ne-untag="${esc(x.n)}" aria-label="Remove the label ${esc(x.n)}">×</button></span>`).join('')}
+function noteTag(name,on){commitEdits();const n=S.d.notes[curNote];name=cleanTag(name);if(!n||!name)return;const tg=JSON.parse(JSON.stringify(n.tags||[])),k=name.toLowerCase(),x=tg.find(y=>y.n.toLowerCase()===k);
+ if(x){if(on){delete x.del;x.n=name}else x.del=1;x.at=Date.now()}else if(on)tg.push({n:name,at:Date.now()});S.put('notes',n.id,{...n,tags:tg,up:Date.now()});renderNotes()}
+function mkRecs(s){const out=[];for(const m of Object.values(S.d.marks)){if(!m||!inSc(m))continue;const lv=mkLive(m);if(!lv.hl.length&&!lv.tags.length)continue;
+  if(nF.tag&&!lv.tags.some(x=>x.n.toLowerCase()===nF.tag.toLowerCase()))continue;let hl=lv.hl;if(nF.c)hl=hl.filter(h=>(h.c||'y')===nF.c);if(nF.c&&!hl.length)continue;
+  const q=BYID[m.qid]||allQs().find(x=>x.id===m.qid);const txt=((m.label||'')+' '+(m.qt||'')+' '+lv.tags.map(x=>x.n).join(' ')+' '+hl.map(h=>h.t).join(' ')).toLowerCase();if(s&&!txt.includes(s))continue;
+  out.push({m,q,hl,tags:lv.tags})}return out.sort((a,b)=>(b.m.up||0)-(a.m.up||0))}
+function copyMarks(){const R=mkRecs('');return R.length?'\n\n==== Highlights and labels ====\n\n'+R.map(r=>`${r.m.label||'Question'}\n${r.tags.length?'Labels: '+r.tags.map(x=>x.n).join(', ')+'\n':''}${r.hl.map(h=>`- (${HLC[h.c||'y']}) ${h.t}`).join('\n')}`).join('\n\n----\n\n'):''}
+function hlGone(q,h){if(!q)return false;const src={q:q.q,f:q.f,mi:q.mi,pl:q.pl}[h.k];return src!=null&&hlFind(src,h)<0}
+function renderMarks(s){const R=mkRecs(s),el=$('#n-marks');
+ if(!R.length){el.innerHTML=`<div class="empty card">${s||nF.tag||nF.c?'Nothing matches. Clear the search or pick All.':'No highlights or labels yet. On any practice question, select words to highlight them in a colour, or type a label under the question, such as Hard, Fees or Ask my tutor. Everything shows up here.'}</div>`;return}
+ const qs=R.filter(r=>r.q).map(r=>r.q);
+ el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="small muted">${R.length} question${R.length>1?'s':''} · ${R.reduce((a,r)=>a+r.hl.length,0)} highlights</span>${qs.length?`<button type="button" class="btn btn-blue btn-sm" id="mk-prac">Practise these ${qs.length} question${qs.length>1?'s':''}</button>`:''}</div>`+
+ R.map(r=>{const ns=qNotes(r.m.qid);return `<div class="card mkq"><h4>${esc(r.m.label||'Question')}</h4>${r.m.qt?`<p class="mq-t">${esc(r.m.qt)}${(r.q&&r.q.q.length>160)?'…':''}</p>`:''}${r.tags.length?`<div class="qm-row">${r.tags.map(x=>`<span class="tag plain">${esc(x.n)}</span>`).join('')}</div>`:''}
+  ${r.hl.map(h=>`<div class="mkhl c-${h.c||'y'}"><span class="where">${HLW[h.k]||''}</span>${esc(h.t)}${hlGone(r.q,h)?'<span class="gone">text changed since you highlighted it</span>':''}</div>`).join('')}
+  ${ns.length?`<p class="small" style="margin:8px 0 0">Your notes: ${ns.map(n=>`<a href="#notes" data-open-note="${n.id}">${esc(n.title)}</a>`).join(', ')}</p>`:''}
+  <div class="row" style="margin-top:8px">${r.q?`<button type="button" class="btn btn-ghost btn-sm" data-mk-open="${esc(r.m.qid)}">Open the question</button>`:'<span class="small muted">This question is no longer on the site.</span>'}</div></div>`}).join('')}
+$('#v-notes').addEventListener('click',e=>{const t=e.target;
+ const tb=t.closest('[data-ntab]');if(tb){commitEdits();nTab=tb.dataset.ntab;renderNotes();return}
+ const ft=t.closest('[data-nf-tag]');if(ft){nF.tag=ft.dataset.nfTag;renderNotes();return}
+ const fc=t.closest('[data-nf-c]');if(fc){nF.c=fc.dataset.nfC;renderNotes();return}
+ const on=t.closest('[data-open-note]');if(on){e.preventDefault();curNote=on.dataset.openNote;nTab='notes';renderNotes();return}
+ const mo=t.closest('[data-mk-open]');if(mo){openRef({k:'q',id:mo.dataset.mkOpen});return}
+ if(t.id==='mk-prac'){const qs=mkRecs($('#n-search').value.toLowerCase()).filter(r=>r.q).map(r=>r.q);if(qs.length){go('practice');startPractice(qs,'study')}return}
+ const nb=t.closest('[data-n-back]');if(nb){const g=S.d.notes[nb.dataset.nBack];if(g){const {gone,...back}=g;S.put('notes',g.id,{...back,up:Date.now()});curNote=g.id;renderNotes();notify('Note put back.')}return}
+ const nu=t.closest('[data-ne-untag]');if(nu){noteTag(nu.dataset.neUntag,false);return}
+ if(t.id==='ne-tag-add'){const i=$('#ne-tag');if(i&&cleanTag(i.value))noteTag(i.value,true);return}});
+$('#v-notes').addEventListener('keydown',e=>{if(e.target.id==='ne-tag'&&e.key==='Enter'){e.preventDefault();if(cleanTag(e.target.value))noteTag(e.target.value,true);setTimeout(()=>{const j=$('#ne-tag');j&&j.focus()},0)}});
 $('#n-search').addEventListener('input',renderNotes);
 $('#n-list').addEventListener('click',e=>{const it=e.target.closest('[data-n]');if(it){curNote=it.dataset.n;renderNotes()}});
 $('#n-list').addEventListener('keydown',e=>{if(e.key==='Enter'){const it=e.target.closest('[data-n]');if(it){curNote=it.dataset.n;renderNotes()}}});
 let editT=null;
-$('#n-edit').addEventListener('input',()=>{const n=S.d.notes[curNote];if(!n)return;clearTimeout(editT);editT=setTimeout(()=>{S.put('notes',n.id,{...n,title:$('#ne-t').value.trim()||'Untitled note',body:$('#ne-b').value,up:Date.now()});
- const li=document.querySelector(`[data-n="${n.id}"]`);if(li){li.querySelector('h4').textContent=$('#ne-t').value||'Untitled note';li.querySelector('p').textContent=$('#ne-b').value}},700)});
+// typing in a note: kept in this browser within a moment, sent to the account a few seconds later
+let editFn=null;function commitEdits(){if(editFn){clearTimeout(editT);const f=editFn;editFn=null;f()}}
+$('#n-edit').addEventListener('input',()=>{const n=S.d.notes[curNote];if(!n)return;clearTimeout(editT);editFn=()=>{const cur=S.d.notes[n.id]||n;S.putSoon('notes',n.id,{...cur,title:$('#ne-t').value.trim()||'Untitled note',body:$('#ne-b').value,up:Date.now()});
+ const li=document.querySelector(`[data-n="${n.id}"]`);if(li){li.querySelector('h4').textContent=$('#ne-t').value||'Untitled note';li.querySelector('p').textContent=$('#ne-b').value}};editT=setTimeout(()=>{const f=editFn;editFn=null;f&&f()},300)});
 $('#n-edit').addEventListener('click',e=>{const n=S.d.notes[curNote];if(!n)return;
- if(e.target.id==='ne-del'){S.del('notes',n.id);curNote=null;renderNotes();notify('Note deleted.','',()=>{S.put('notes',n.id,n);curNote=n.id;renderNotes()})}
+ if(e.target.id==='ne-del'){commitEdits();const cur=S.d.notes[n.id]||n;S.put('notes',n.id,{...cur,gone:Date.now(),up:Date.now()});curNote=null;renderNotes();notify('Note deleted. You can put it back for 30 days from Recently deleted.','',()=>{const {gone,...back}=S.d.notes[n.id]||cur;S.put('notes',n.id,{...back,up:Date.now()});curNote=n.id;renderNotes()})}
  if(e.target.id==='ne-ref')openRef(n.ref)});
 $('#n-new').onclick=()=>{const id=uid8();S.put('notes',id,{id,title:'New note',body:'',ref:null,sc:SC(),at:Date.now(),up:Date.now()});curNote=id;renderNotes();setTimeout(()=>{const t=$('#ne-t');if(t){t.focus();t.select()}},30)};
-$('#n-copy').onclick=async()=>{const txt=scNotes().sort((a,b)=>a.at-b.at).map(n=>`${n.title}\n${n.ref?'['+n.ref.label+']\n':''}${n.body}`).join('\n\n----\n\n');
+$('#n-copy').onclick=async()=>{const txt=scNotes().sort((a,b)=>a.at-b.at).map(n=>`${n.title}\n${n.ref?'['+n.ref.label+']\n':''}${liveTags(n).length?'Labels: '+liveTags(n).map(x=>x.n).join(', ')+'\n':''}${n.body}`).join('\n\n----\n\n')+copyMarks();
  try{await navigator.clipboard.writeText(txt);notify('All notes copied. Paste them into any document.')}catch(e){notify('Copy was blocked by the browser.','err')}};
 
 // ───────── exam PDFs ─────────
@@ -678,7 +820,7 @@ async function openPdf(id,page){
   if(page)setTimeout(()=>{const c=wrap.querySelector(`canvas[data-p="${page}"]`);if(c)c.scrollIntoView()},300);
  }catch(e){$('#pdfwrap').innerHTML=`<p style="color:#fff;padding:20px">Could not show this PDF here. ${id.startsWith('up:')?'':'Use "Open PDF in new tab".'}</p>`}}
 async function drawPage(doc,n,c){const p=await doc.getPage(n);const w=Math.min(1000,$('#pdfwrap').clientWidth-24)||800;const v0=p.getViewport({scale:1});const sc=w/v0.width*(window.devicePixelRatio||1);const v=p.getViewport({scale:sc});c.width=v.width;c.height=v.height;c.style.width=w+'px';await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
-function renderPdfNotes(){if(!curPdf||!$('#pv-notes'))return;const ns=Object.values(S.d.notes).filter(n=>n.ref&&n.ref.k==='pdf'&&n.ref.id===curPdf.id).sort((a,b)=>(a.ref.page||0)-(b.ref.page||0));
+function renderPdfNotes(){if(!curPdf||!$('#pv-notes'))return;const ns=Object.values(S.d.notes).filter(n=>!n.gone&&n.ref&&n.ref.k==='pdf'&&n.ref.id===curPdf.id).sort((a,b)=>(a.ref.page||0)-(b.ref.page||0));
  $('#pv-notes').innerHTML=ns.map(n=>`<div class="nitem"><span class="ref" data-pg="${n.ref.page||1}">Page ${n.ref.page||1}</span><p style="-webkit-line-clamp:6">${esc(n.body)}</p></div>`).join('')||'<p class="small muted">No notes on this PDF yet.</p>'}
 $('#viewer-area').addEventListener('click',e=>{
  if(e.target.id==='pv-close'){$('#viewer-area').innerHTML='';curPdf=null}
@@ -1146,7 +1288,7 @@ function renderProfile(){const el=$('#pf-body');if(!el)return;const A=window.PB_
  const days=PG().days||{},dn=Object.keys(days).length,ms=Object.values(days).reduce((a,x)=>a+(+x||0),0);
  let streak=0;for(let i=0;i<400;i++){const d=new Date(Date.now()-i*864e5).toLocaleDateString('en-CA');if(days[d])streak++;else if(i>0)break}
  const ed=PG().examDate||'',left=ed?Math.ceil((new Date(ed+'T09:00')-Date.now())/864e5):null;
- const np=Object.keys(S.d.projects).filter(k=>!isPage(k)).length,loose=!curProj()&&(!wsEmpty()||!!PG().projName),nn=Object.values(S.d.notes).filter(x=>scOf(x)==='pb').length,nr=Object.values(S.d.review).filter(x=>scOf(x)==='pb').length;
+ const np=Object.keys(S.d.projects).filter(k=>!isPage(k)).length,loose=!curProj()&&(!wsEmpty()||!!PG().projName),nn=Object.values(S.d.notes).filter(x=>scOf(x)==='pb'&&!x.gone).length,nr=Object.values(S.d.review).filter(x=>scOf(x)==='pb').length;
  const stat=(v,l)=>`<div class="pf-stat"><b>${v}</b><span>${l}</span></div>`;
  el.innerHTML=`<div class="card"><div class="pf-top"><div class="pf-av" aria-hidden="true">${esc((nm||em||'?').charAt(0).toUpperCase())}</div><div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(nm||(U.id?'No username yet':'Guest'))}</h3><p class="small muted" style="margin:2px 0 0">${esc(em||(U.id?'Signed in':'Not signed in. Your progress is saved in this browser only.'))}</p></div>
   <div class="row">${U.id?`<button class="btn btn-ghost btn-sm" id="pf-name">${nm?'Change username':'Choose a username'}</button>`:''}${A&&!inn?'<button class="btn btn-blue btn-sm" id="pf-in">Sign in or create account</button>':''}${A&&inn&&A.signOut?'<button class="btn btn-ghost btn-sm" id="pf-out">Sign out</button>':''}</div></div>
@@ -1422,8 +1564,8 @@ async function saveProj(asNew){if(!canSave()){pjPay();return}
 async function clearWs(){const c=wsSnap();
  for(const i of Object.keys(c.uploads))await S.del('uploads',i);for(const i of Object.keys(c.decks))await S.del('decks',i);for(const i of Object.keys(c.review))await S.del('review',i);for(const i of Object.keys(c.vids))await S.del('vids',i);
  for(const k of Object.keys(c.stats))delete S.d.stats[k];if(PG().sess&&PG().sess.gen)delete PG().sess;
- S.saveLocal();if(S.synced){try{await S.col().doc('stats').set({kind:'stats',item:S.d.stats})}catch(e){syncFail(e)}}}
-async function afterWs(){S.saveLocal();if(S.synced)S.col().doc('stats').set({kind:'stats',item:S.d.stats}).catch(syncFail);savePG();PJ_LAST=wsKey();
+ S.saveStats();}
+async function afterWs(){S.saveStats();savePG();PJ_LAST=wsKey();
  fillSources();fillTopicSel();applyMode(true);renderOverall();renderUploads();rerenderData();renderProj()}
 async function pjGo(act,id,name){ // act: open | new (name = the label the user typed for a new exam prep)
  const cur=curProj();
@@ -1431,11 +1573,11 @@ async function pjGo(act,id,name){ // act: open | new (name = the label the user 
  else if(!cur&&!wsEmpty()&&!(PJ_PEND&&PJ_PEND.ok)){PJ_PEND={act,id,name};go('preps');renderProj();return}
  PJ_PEND=null;if(!cur)reScope('local','x'+Date.now());await clearWs();
  if(act==='open'){const p=S.d.projects[id];for(const [i,v] of Object.entries(p.vids||{}))await S.put('vids',i,v);for(const [i,u] of Object.entries(p.uploads||{}))await S.put('uploads',i,u);for(const [i,d] of Object.entries(p.decks||{}))await S.put('decks',i,d);for(const [i,r] of Object.entries(p.review||{}))await S.put('review',i,r);
-  Object.assign(S.d.stats,p.stats||{});S.saveLocal();if(S.synced){try{await S.col().doc('stats').set({kind:'stats',item:S.d.stats})}catch(e){syncFail(e)}}PG().proj=id;PG().projName=p.name;savePG();notify('Opened '+p.name+'.')}
+  Object.assign(S.d.stats,p.stats||{});S.saveStats();PG().proj=id;PG().projName=p.name;savePG();notify('Opened '+p.name+'.')}
  else if(act==='page'){const pg=PAGES.find(x=>x.id===id)||{name:'Exam page'};let c=null;try{const d=await S.db.doc('pages/'+id).get();if(d.exists)c=d.data()}catch(e){}
   for(const [i,u] of Object.entries((c&&c.uploads)||{}))await S.put('uploads',i,{...u,gen:true,page:id});for(const [i,v] of Object.entries((c&&c.vids)||{}))await S.put('vids',i,{...v,gen:true,page:id});
   const p=S.d.projects['c_'+id]||{};for(const [i,d] of Object.entries(p.decks||{}))await S.put('decks',i,d);for(const [i,r] of Object.entries(p.review||{}))await S.put('review',i,r);
-  Object.assign(S.d.stats,p.stats||{});S.saveLocal();if(S.synced){try{await S.col().doc('stats').set({kind:'stats',item:S.d.stats})}catch(e){syncFail(e)}}
+  Object.assign(S.d.stats,p.stats||{});S.saveStats();
   PG().proj='c_'+id;PG().projName=pg.name;savePG();if(!c&&!U.admin)notify(pg.name+' has no questions yet. Check back soon.','warn');else notify('Opened '+pg.name+'.')}
  else{PG().proj=null;PG().projName=name||'';savePG();if(name&&canSave())await pjWrite('pj'+uid8(),name);notify((name?name:'Your new exam prep')+' is ready. Upload an exam to begin.')}
  await afterWs();enterPrep()}
@@ -1511,7 +1653,7 @@ async function purgePrep(id){const isCur=id==='local'||PG().proj===id,p=id==='lo
  const ups=new Set([...Object.keys((p&&p.uploads)||{}),...(isCur?wsUps().map(([i])=>i):[])]);const vids=new Set([...Object.keys((p&&p.vids)||{}),...(isCur?Object.keys(wsSnap().vids):[])]);
  if(isCur){await clearWs();PG().proj=null;PG().projName='';if(GEN)PG().mode='pb';savePG()}
  for(const k of ['notes','review'])for(const [i,x] of Object.entries(S.d[k]))if(x&&(x.sc===sc||(!x.sc&&ups.size&&[...ups].some(u=>String((x.ref&&x.ref.id)||x.id||'').startsWith('u:'+u+':')))))await S.del(k,i);
- let ch=false;for(const k of Object.keys(S.d.stats)){const m=/^u:([^:]+):/.exec(k);if(m&&ups.has(m[1])){delete S.d.stats[k];ch=true}}if(ch){S.saveLocal();if(S.synced)S.col().doc('stats').set({kind:'stats',item:S.d.stats}).catch(syncFail)}
+ let ch=false;for(const k of Object.keys(S.d.stats)){const m=/^u:([^:]+):/.exec(k);if(m&&ups.has(m[1])){delete S.d.stats[k];ch=true}}if(ch){S.saveStats()}
  for(const i of ups){try{const d=await idb();d.transaction('pdf','readwrite').objectStore('pdf').delete(i)}catch(e){}}for(const v of vids){try{const d=await idb();d.transaction('pdf','readwrite').objectStore('pdf').delete('vid:'+v)}catch(e){}}
  if(p)await S.del('projects',id);PJ_LAST='';applyMode(true);refreshCounts();if(curView==='home')renderHome()}
 $('#pj-card')&&$('#pj-card').addEventListener('change',e=>{if(e.target.id==='pj-name'){const id=curProj(),n=e.target.value.trim();PG().projName=n;savePG();if(id&&n&&canSave()){S.put('projects',id,{...S.d.projects[id],name:n})}applyMode(true)}});
