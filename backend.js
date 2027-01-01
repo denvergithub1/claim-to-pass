@@ -84,7 +84,7 @@ window.claude={use:async k=>{await ready;if(!sb)throw new Error('offline');
 
 // ── sign-in box ──
 const css=`.acct{position:fixed;inset:0;background:rgba(10,20,35,.55);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
-.acct[hidden]{display:none}.acct-c{background:var(--white,#fff);color:var(--text,#182a40);border-radius:14px;max-width:400px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.acct[hidden]{display:none}.acct-c{background:var(--white,#fff);color:var(--text,#182a40);border-radius:14px;max-width:400px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.3);max-height:calc(100vh - 32px);overflow-y:auto}
 .acct-c h3{margin:0 0 4px;font:600 22px Lora,Georgia,serif}.acct-c label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
 .acct-c input{width:100%;padding:10px 12px;border:1px solid var(--border,#dde3ea);border-radius:8px;font:inherit;background:var(--bg,#f4f5f7);color:inherit}
 .acct-c .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}.acct-c .lnk{background:none;border:0;color:var(--accent,#0e7a70);cursor:pointer;font:inherit;font-size:13px;padding:0;text-decoration:underline}
@@ -97,7 +97,8 @@ const css=`.acct{position:fixed;inset:0;background:rgba(10,20,35,.55);display:fl
 .acct-welcome{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--accent-l,#e6f4f1);border:1px solid var(--accent,#0e7a70);border-radius:12px;padding:12px 16px;margin-bottom:16px}
 .acct-welcome .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.acct-welcome .lnk{background:none;border:0;color:var(--accent,#0e7a70);cursor:pointer;text-decoration:underline;font:inherit;font-size:13px}
 @media(max-width:760px){.has-acct header .hbadge{display:none}.hdr-acct{margin-left:auto}.hdr-em{display:none}.hdr-acct .btn{padding:6px 10px;font-size:13px}header{padding:10px 12px}}
-@media(max-width:380px){.hdr-up{display:none}}`;
+@media(max-width:380px){.hdr-up{display:none}}
+.acct-promo{margin:10px 0 0;font-size:14px}.acct-promo summary{cursor:pointer}.acct-promo video{width:100%;margin-top:8px;border-radius:8px;background:#000;aspect-ratio:16/9}`;
 function el(h){const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild}
 let box=null,mode='in';
 let cssOn=false;function addCss(){if(!cssOn){cssOn=true;document.head.appendChild(el(`<style>${css}</style>`))}}
@@ -108,6 +109,7 @@ function openBox(m){mode=m||'in';addCss();if(!box){box=el(`<div class="acct" rol
   ${mode==='up'?'<label for="ac-name">Your name or username</label><input id="ac-name" autocomplete="nickname" required>':''}
   ${mode!=='newpw'?'<label for="ac-email">Email</label><input id="ac-email" type="email" autocomplete="email" required>':''}
   ${mode!=='reset'?`<label for="ac-pw">${mode==='newpw'?'New password':'Password'}</label><input id="ac-pw" type="password" minlength="8" autocomplete="${mode==='in'?'current-password':'new-password'}" required>`:''}
+  ${CFG.requireSignIn&&!session&&(mode==='in'||mode==='up')?`<details class="acct-promo"${location.hash==='#promo'?' open':''}><summary>New to Claim to Pass? Watch the one-minute video</summary><video controls playsinline preload="${location.hash==='#promo'?'metadata':'none'}" poster="videos/promo/claim-to-pass-promo.jpg"><source src="videos/promo/claim-to-pass-promo.mp4" type="video/mp4"><track kind="captions" src="videos/promo/claim-to-pass-promo.vtt" srclang="en" label="English"></video></details>`:''}
   <div class="acct-msg" id="ac-msg"></div>
   <div class="row"><button class="btn btn-blue" type="submit" id="ac-go">${{in:'Sign in',up:'Create account',reset:'Send the link',newpw:'Save password'}[mode]}</button>${CFG.requireSignIn&&mode==='in'?'':'<button class="btn btn-ghost" type="button" data-ac="close">Cancel</button>'}</div>
   <div class="row" style="margin-top:10px">${mode==='in'?'<button class="lnk" type="button" data-ac="up">New here? Create an account</button><button class="lnk" type="button" data-ac="reset">Forgot password?</button>':mode==='newpw'?'':'<button class="lnk" type="button" data-ac="in">I already have an account</button>'}</div></form>`;
