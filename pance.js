@@ -577,7 +577,9 @@ function summary(){const by={},miss=[];let c=0,w=0,tried=0,last=0;for(const [id,
  return{c,w,by,miss,tried,last,ex,vids:Object.values(D.vids).filter(x=>x.on).length,cards:Object.values(D.cards).filter(x=>x.on).length}}
 async function pub(){try{const ref=db.doc('stats/'+U.id),d=await ref.get(),o=d.exists?d.data():{name:'',c:0,w:0,by:{},miss:{},last:0},px=summary();if(o.px&&same({...o.px,up:0},{...px,up:0}))return;await ref.set({...o,name:o.name||U.name||'',px:{...px,up:Date.now()}})}catch(e){}}
 const SV={rows:[],subs:{},on:0,find:'',all:false,days:30,tr:null,trErr:'',open:null,acc:null};
-function watchStats(){if(SV.on||!db||!U.sees)return;SV.on=1;const up=()=>{if(view==='stats'&&!SV.acc)render()};
+async function loadMine(){try{const L=await U.list();SV.rows=(L||[]).map(x=>({uid:x.uid,name:x.name||'',...(x.stats?{px:x.stats}:{})}));SV.subs=Object.fromEntries((L||[]).filter(x=>x.plan).map(x=>[x.uid,{[PLAN]:x.plan}]));SV.got=1}catch(e){SV.got=2}if(view==='stats')render()}
+function watchStats(){if(!db||!U.sees)return;if(U.list){if(Date.now()-SV.on>6e4){SV.on=Date.now();loadMine()}return}   // a helper gets this page's students only, from the database
+ if(SV.on)return;SV.on=1;const up=()=>{if(view==='stats'&&!SV.acc)render()};
  db.collection('stats').onSnapshot(s=>{SV.rows=s.docs.map(d=>({uid:d.id,...d.data()}));SV.got=1;up()},()=>{SV.got=2;up()});db.collection('subs').onSnapshot(s=>{SV.subs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));up()},()=>{})}
 async function loadTraffic(){const A=window.PB_ACCOUNT;SV.trErr='';const el=()=>$('#sv-tr');if(el())el().innerHTML=trafficBox();if(!A||!A.traffic){SV.trErr='it is counted on the live site only';}else try{SV.tr=await A.traffic(SV.days,Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC')||{pages:[]}}catch(e){SV.trErr=e.message||'no answer'}if(el())el().innerHTML=trafficBox()}
 function trafficBox(){const P=(SV.tr&&SV.tr.pages||[]).filter(p=>/^pance/.test(p.view)),N=Object.fromEntries(VIEWS.map(v=>['pance'+v[0],v[1]]));
@@ -585,7 +587,7 @@ function trafficBox(){const P=(SV.tr&&SV.tr.pages||[]).filter(p=>/^pance/.test(p
 const planOf=uid=>{const x=(SV.subs[uid]||{})[PLAN];return !x?'none':x.status==='comp'?'comp':PAID.includes(x.status)&&(!x.until||x.until>Date.now()-3*864e5)?'paying':'ended'};
 const ownPrice=uid=>{const p=((SV.subs[uid]||{}).price||{})[PLAN];return typeof p==='number'?p:null};
 const std=()=>PAGE&&+PAGE.price>=.5?money(+PAGE.price)+' a month':'Free for everyone';
-function accTxt(uid){const s=planOf(uid),o=ownPrice(uid),pr=o!=null?money(o)+' a month, their own price':std();return s==='comp'?'Free access':s==='paying'?'Paying, '+pr:s==='ended'?'Plan ended. '+pr:'No plan. '+pr}
+function accTxt(uid){const s=planOf(uid);if(!U.owner)return{comp:'Free access',paying:'Paying',ended:'Plan ended',none:'No plan'}[s];const o=ownPrice(uid),pr=o!=null?money(o)+' a month, their own price':std();return s==='comp'?'Free access':s==='paying'?'Paying, '+pr:s==='ended'?'Plan ended. '+pr:'No plan. '+pr}
 const fmtD=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 function stuTable(){const f=SV.find.trim().toLowerCase(),L=SV.rows.filter(u=>(SV.all||u.px||planOf(u.uid)!=='none')&&(!f||(u.name||'').toLowerCase().includes(f))).sort((a,b)=>((b.px||{}).last||0)-((a.px||{}).last||0));
  if(!L.length)return `<p class="muted">${SV.got===2?'The list could not load. Reload the page.':!SV.got?'Loading…':f?'No student matches.':'No students yet. A student shows up here after their first answer or when they get a plan.'}</p>`;
@@ -610,7 +612,7 @@ async function readPage(){const d=await db.doc('cfg/pages').get().catch(()=>null
 async function boot(){$('#nav').innerHTML=VIEWS.map(v=>`<a href="#${v[0]}">${v[1]}${v[0]==='review'?'<span class="cnt" id="cnt-review">0</span>':''}</a>`).join('');
  const waitEl=$('#wait');let user=null;
  if(!PREV&&window.claude&&window.claude.use&&window.PB_ACCOUNT){try{db=await claude.use('db');user=await claude.use('user')}catch(e){db=null}}
- if(user){U.id=await user.id();U.admin=await user.canEdit();if(U.admin){U.owner=user.isOwner?!!(await user.isOwner()):true;U.sees=U.owner||(user.sees?!!(await user.sees()):false)}if(U.admin&&STU_ASK){STU=true;U.admin=U.owner=U.sees=false}
+ if(user){U.id=await user.id();U.admin=user.helps?!!(await user.helps(PID)):!!(await user.canEdit());if(U.admin){U.owner=user.isOwner?!!(await user.isOwner()):true;U.sees=U.owner||(user.sees?!!(await user.sees()):false);if(!U.owner&&user.courseStudents)U.list=()=>user.courseStudents(PID)}if(U.admin&&STU_ASK){STU=true;U.admin=U.owner=U.sees=false}
   if(U.admin){document.body.classList.add('is-admin');$('#nav').insertAdjacentHTML('beforeend','<div class="ngrp">Admin</div>'+ADM.map(v=>`<a href="#${v[0]}">${v[1]}</a>`).join(''))}}
  if(!db){const L=readLocal();if(L){D=L;lastRaw=localStorage.getItem(LK())}}
  if(!PREV&&!db){waitEl.innerHTML=window.PB_ACCOUNT?'<div class="card"><h2>PA certification prep</h2><p>Sign in or create an account to open this page.</p><div class="row" style="margin-top:14px"><button class="btn btn-blue" id="w-in">Sign in</button><button class="btn btn-ghost" id="w-up">Create account</button><a class="btn btn-ghost" href="index.html">Claim to Pass home</a></div></div>':'<div class="card">This page needs the site\'s accounts. Fill in config.js first.</div>';if(window.PB_ACCOUNT){$('#w-in').onclick=()=>PB_ACCOUNT.open('in');$('#w-up').onclick=()=>PB_ACCOUNT.open('up')}return}

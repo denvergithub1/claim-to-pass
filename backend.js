@@ -64,13 +64,15 @@ const db={collection:collRef,doc:docRef};
 
 function userApi(){const u=session.user;return{
   id:async()=>u.id,
-  isOwner:async()=>isOwner(),canEdit:async()=>isAdmin(),sees:async()=>seesStudents(),
+  isOwner:async()=>isOwner(),canEdit:async()=>isAdmin(),sees:async()=>seesStudents(),helps:async c=>helps(c),courseStudents:async c=>rpcOr('course_students',{p_course:c}),
   me:async()=>({name:(u.user_metadata&&u.user_metadata.name)||'',email:u.email}),
   profiles:async ids=>{const out={};try{const {data}=await sb.from('docs').select('id,data').eq('coll','stats').in('id',ids);(data||[]).forEach(r=>{if(r.data&&r.data.name)out[r.id]={name:r.data.name}})}catch(e){}return out}}}
 function isAdmin(){if(!adminP)adminP=sb.rpc('is_admin').then(r=>!!r.data).catch(()=>false);return adminP}
 // step 13 adds owner and helper checks; before it is run, every admin counts as the owner, as before
 let ownerP=null,seesP=null;
 function isOwner(){if(!ownerP)ownerP=sb.rpc('is_owner').then(r=>r.error?isAdmin():!!r.data).catch(()=>isAdmin());return ownerP}
+// helps(c): the owner, or a helper for course c ('pb' or an exam page id). Before the course version of step 13, any admin.
+const helpsP={};function helps(c){if(!helpsP[c])helpsP[c]=sb.rpc('helps',{c}).then(r=>r.error?isAdmin():!!r.data).catch(()=>isAdmin());return helpsP[c]}
 function seesStudents(){if(!seesP)seesP=sb.rpc('sees_students').then(r=>r.error?isAdmin():!!r.data).catch(()=>isAdmin());return seesP}
 async function rpcOr(name,args){const {data,error}=await sb.rpc(name,args||{});if(error){const m=String(error.message||'');throw new Error(/does not exist|Could not find the function/i.test(m)?'Run step 13 (step-13-helpers.sql) in the Supabase SQL Editor first.':m||'The database refused.')}return data}
 
@@ -164,7 +166,7 @@ async function fnWhy(error,name){let st=0,body=null;try{const r=error.context;st
   if(error.name==='FunctionsFetchError'||/Failed to send a request/i.test(error.message||''))return `the "${name}" function could not be reached (not deployed, or blocked)`;
   if(st===401&&!m)return 'your sign-in was not accepted; sign out and in again';
   return m||error.message||'unknown error'}
-window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:async()=>{try{if(window.pbBeforeOut)await window.pbBeforeOut()}catch(e){}return sb&&sb.auth.signOut()},beacon,checkout:plan=>payPage('create-checkout',plan),helpers:{list:()=>rpcOr('list_helpers'),grant:(email,days,st)=>rpcOr('grant_helper',{p_email:email,p_days:days,p_students:!!st}),revoke:uid=>rpcOr('revoke_helper',{p_user:uid}),students:(uid,on)=>rpcOr('set_helper_students',{p_user:uid,p_on:!!on}),me:()=>rpcOr('my_helper')},portal:plan=>payPage('billing-portal',plan),
+window.PB_ACCOUNT={open:openBox,signedIn:()=>!!session,email:()=>(session&&session.user&&session.user.email)||'',signOut:async()=>{try{if(window.pbBeforeOut)await window.pbBeforeOut()}catch(e){}return sb&&sb.auth.signOut()},beacon,checkout:plan=>payPage('create-checkout',plan),helpers:{list:()=>rpcOr('list_helpers'),grant:(email,days,st,courses)=>rpcOr('grant_helper',{p_email:email,p_days:days,p_students:!!st,p_courses:courses||[]}),set:(uid,st,courses)=>rpcOr('set_helper',{p_user:uid,p_students:!!st,p_courses:courses||[]}),revoke:uid=>rpcOr('revoke_helper',{p_user:uid}),students:(uid,on)=>rpcOr('set_helper_students',{p_user:uid,p_on:!!on}),me:()=>rpcOr('my_helper')},portal:plan=>payPage('billing-portal',plan),
   // site traffic: one anonymous count per page view (the database ignores the admin), and the admin's totals
   track:o=>{ready.then(()=>{if(sb)sb.rpc('log_visit',{p_vid:o.vid,p_sid:o.sid,p_view:o.view,p_ref:o.ref||'',p_dev:o.dev||''}).then(()=>{},()=>{})})},
   traffic:async(days,tz)=>{await ready;if(!sb||!session)throw new Error('Sign in first.');const {data,error}=await sb.rpc('visit_stats',{p_days:days,p_tz:tz||'UTC'});if(error)throw new Error(/function|does not exist|schema cache/i.test(error.message||'')?'run step 10 of supabase-setup.sql in Supabase first':(error.message||'could not load'));return data},

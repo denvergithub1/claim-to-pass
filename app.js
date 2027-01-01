@@ -136,8 +136,12 @@ async function initSync(){
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   U.user=user;
   if(user){try{U.owner=!!(await user.isOwner());U.admin=U.owner||!!(await user.canEdit());U.seesSt=U.owner||(U.admin&&(user.sees?!!(await user.sees()):true))}catch(e){}
-    document.body.classList.toggle('is-owner',U.owner);document.body.classList.toggle('sees-st',!!U.seesSt);document.body.classList.toggle('is-helper',U.admin&&!U.owner);
-    if(U.admin){document.body.classList.add('is-admin');$('#nav-admin').hidden=false;$('#nav-stats').hidden=false;$('#nav-qedit').hidden=false;renderPgAdm();initAdmin(db);initStats(db);renderHelpers()} }
+    if(U.admin&&!U.owner){U.helper=true;const A=window.PB_ACCOUNT;try{U.me=A&&A.helpers?await A.helpers.me():null}catch(e){U.me=null}
+     // the course version of step 13 lists the helper's courses; before it, a helper helps with every course
+     U.courses=U.me&&Array.isArray(U.me.courses)?U.me.courses:null;if(!U.helps('pb')){U.admin=false;U.seesSt=false}}
+    document.body.classList.toggle('is-owner',U.owner);document.body.classList.toggle('sees-st',!!U.seesSt);document.body.classList.toggle('is-helper',U.helper);document.body.classList.toggle('no-pb',U.helper&&!U.admin);
+    if(U.admin){document.body.classList.add('is-admin');$('#nav-admin').hidden=false;$('#nav-stats').hidden=false;$('#nav-qedit').hidden=false;renderPgAdm();initAdmin(db);initStats(db);renderHelpers()}
+    else if(U.helper){$('#nav-admin').hidden=false;const na=$('#nav-admin');na.lastChild.textContent='Admin: your courses';renderPgAdm();renderHelpers()} }
   known();
   if(db)initQEdits(db);
   if(!db||!user)return;
@@ -172,7 +176,7 @@ async function initSync(){
   },e=>{clearTimeout(tm);$('#sync-st').textContent='Progress saved in this browser';saveSt()});
  }catch(e){}finally{known();saveSt()}
 }
-const U={user:null,id:null,owner:false,admin:false,known:false};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:50,pbFree:20,pbTrial:0,pbUp:280,pbUpMonths:6},SUB=null,BILL_OLD=false,BILL_IN=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
+const U={user:null,id:null,owner:false,admin:false,helper:false,courses:null,known:false,helps(c){return U.owner||(U.helper&&(!U.courses||U.courses.includes(c)))}};let PJ_DEL=null,PAGES=[],PAGES_IN=false,HP_EDIT=null,HP_DEL=null;let BILL={on:true,price:1.99,cur:'usd',max:10,pbOn:true,pbPrice:50,pbFree:20,pbTrial:0,pbUp:280,pbUpMonths:6},SUB=null,BILL_OLD=false,BILL_IN=false,SUBS_ALL={},PJ_PEND=null,PJ_LAST='';
 const PAID_ST=['active','trialing','comp','past_due'];const PB_ALL=['start','topics','videos','patterns','practice','flash','exams','notes','review'],pbLand={};
 
 
@@ -192,7 +196,7 @@ function trkSend(v){try{if(U.admin){localStorage.setItem('pbsc.notrack','1');ret
  PB_ACCOUNT.track({vid,sid,view:(window.PB_ACCOUNT.signedIn&&!PB_ACCOUNT.signedIn()&&window.PB_CONFIG&&PB_CONFIG.requireSignIn)?'signin':v,ref:TRK.n===1?ref:'',dev:matchMedia('(max-width: 760px)').matches?'mobile':'desktop'})}
 function route(){let v=(location.hash||(PREP_AT_LOAD&&!PREP_URL_DONE?'#start':'#home')).slice(1);if(!VIEWS.includes(v))v='home';
  // admin pages never show to anyone else, not even their empty frame (the data itself is protected by the database rules)
- if(ADMIN_V.includes(v)&&!U.admin){if(!U.known){curView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));return}v='home';try{history.replaceState(null,'','#home')}catch(e){}}curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
+ if(ADMIN_V.includes(v)&&!U.admin&&!(U.helper&&v==='admin')){if(!U.known){curView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));return}v='home';try{history.replaceState(null,'','#home')}catch(e){}}curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='v-'+v));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));document.querySelectorAll('#tabbar [data-tv]').forEach(a=>a.classList.toggle('active',a.dataset.tv===v));sideMenu(false);
  if(v!=='practice'&&QH_Q)qhClose();if(v==='qedit'){qeHome();$('#qe-t').innerHTML='<option value="all">All topics</option>'+TOPICS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderQEdit()}if(v==='notes')renderNotes();if(v==='review')renderReview();if(v==='start')renderProgress();if(v==='upload')renderUploads();if(v==='preps')renderProj();if(v==='profile')renderProfile();if(v==='home'){renderHome();const ht=$('#home-tour');if(ht&&!ht.dataset.w){ht.dataset.w=1;ht.addEventListener('toggle',()=>{if(ht.open&&!$('#howto-home').src)loadInto($('#howto-home'),'how-to-use-this-site',$('#howto-home-st'),false)})}}if(v==='myvids')renderMyVids();if(v==='practice')updCount();if(v==='topics')renderTopics();if(v==='stats')renderStats();if(v==='flash')renderFlash();if(v==='patterns')renderPatterns();if(v==='start'){renderResume();renderPlans()}if(v==='practice'&&!P)renderResume();if(v==='faq'&&!$('#howto').src)loadInto($('#howto'),'how-to-use-this-site',$('#howto-st'),false);
@@ -556,30 +560,44 @@ function renderQ(){
  paintMarks(q);
  if(P.cmp===q.id&&(study||P.done))renderCompare(q,true);updAskCtx();saveSess();const sv=$('#q-saved');if(sv)sv.textContent='✓ Saved';}
 // ───────── Helpers: temporary admin access that only the owner gives (Admin settings) ─────────
-let HL_LIST=null,HL_ERR='';
-async function renderHelpers(){const A=window.PB_ACCOUNT,note=$('#helper-note');
- if(U.admin&&!U.owner&&note){let until='';try{const me=A&&A.helpers?await A.helpers.me():null;if(me&&me.expires_at)until=' until '+fmtD(Date.parse(me.expires_at))}catch(e){}
-  note.textContent=`You have helper access${until}. You can edit questions, exam page text and MPEP updates${U.seesSt?', and see students and their questions':''}. Prices, payments, free access and deleting students stay with the site owner.`}
+let HL_LIST=null,HL_ERR='',HL_PGS=null;
+function hlCourses(){return [['pb','Patent bar course'],...PAGES.map(p=>[p.id,p.name||p.id])]}
+function hlName(c){const x=hlCourses().find(k=>k[0]===c);return x?x[1]:c}
+function hlList(a){a=a.map(c=>c==='pb'?'the patent bar course':hlName(c));return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function helperNote(){if(!U.helper)return;const me=U.me||{},until=me.expires_at?' until '+fmtD(Date.parse(me.expires_at)):'';
+ const cs=U.courses,txt=cs&&!cs.length?`You have helper access${until}, but no course yet. Ask the site owner to pick the courses you help with.`
+  :`You have helper access${until} for ${cs?hlList(cs):'every course'}. You can edit ${cs?'their':'the'} questions and page text${U.helps('pb')?', post MPEP updates':''} and turn ${cs?'those':'the'} exam pages on or off${me.students?', and see their students and scores':''}. Other courses, prices, payments, free access, the Admin inbox and deleting students stay with the site owner.`;
+ document.querySelectorAll('.helper-note').forEach(n=>{n.textContent=txt})}
+function hlBoxes(attr,on){return hlCourses().map(([c,n])=>`<label class="chk small"><input type="checkbox" ${attr} value="${esc(c)}" ${on.includes(c)?'checked':''}> ${esc(n)}</label>`).join('')}
+async function renderHelpers(){const A=window.PB_ACCOUNT;helperNote();
  const el=$('#hl-card');if(!el||!U.owner)return;
  if(!A||!A.helpers){el.innerHTML='<h3>Helpers: temporary admin access</h3><p class="small muted">Available on your own site (claimtopass.com), after step 13 in the setup guide.</p>';return}
+ HL_PGS=PAGES.map(p=>p.id).join();
  try{HL_LIST=await A.helpers.list();HL_ERR=''}catch(e){HL_LIST=[];HL_ERR=e.message||'Could not load helpers.'}
- const act=(HL_LIST||[]).filter(h=>h.active),old=(HL_LIST||[]).filter(h=>!h.active);
- el.innerHTML=`<h3>Helpers: temporary admin access</h3><p class="small muted">Give someone admin help for a few days. They sign in with their own account (they must create one on the site first). Their access ends by itself on the date shown, and you can remove it sooner. Helpers can edit questions, exam page text and MPEP updates. They can never give access to anyone, change prices or payments, give free access, read students' notes, or clear or delete students.</p>
- ${HL_ERR?`<p class="notice">${esc(HL_ERR)}</p>`:''}
+ const act=(HL_LIST||[]).filter(h=>h.active),old=(HL_LIST||[]).filter(h=>!h.active),oldSql=act.some(h=>!Array.isArray(h.courses));
+ el.innerHTML=`<h3>Helpers: temporary admin access</h3><p class="small muted">Give someone admin help with the courses you pick, for a few days. They sign in with their own account (they must create one on the site first). Their access ends by itself on the date shown, and you can remove it sooner. For their courses only, helpers can edit questions and page text and turn the exam page on or off. They can never open or change other courses, give access to anyone, change prices or payments, give free access, read students' notes or the Admin inbox, or clear or delete students.</p>
+ ${HL_ERR?`<p class="notice">${esc(HL_ERR)}</p>`:''}${oldSql?'<p class="notice small">Run the newest step 13 (step-13-helpers.sql) in the Supabase SQL Editor so each helper is limited to their courses.</p>':''}
  <div class="row" style="margin-top:8px;align-items:flex-end"><div style="flex:1;min-width:200px"><label class="f" for="hl-email">Their account email</label><input type="email" id="hl-email" placeholder="helper@example.com"></div>
  <div><label class="f" for="hl-days">For</label><select id="hl-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></select></div>
  <button class="btn btn-blue btn-sm" id="hl-grant">Give access</button></div>
- <label class="chk" style="margin-top:6px"><input type="checkbox" id="hl-st"> Can see students: names, emails, scores, who pays, and the Admin inbox</label>
- <div style="margin-top:10px">${act.length?act.map(h=>`<div class="hl-row"><b>${esc(h.email)}</b><span class="small muted">Ends ${fmtD(Date.parse(h.expires_at))}</span><label class="chk small"><input type="checkbox" data-hl-st="${esc(h.user_id)}" ${h.students?'checked':''}> Can see students</label><button class="btn btn-ghost btn-sm" data-hl-rm="${esc(h.user_id)}" data-hl-em="${esc(h.email)}">Remove now</button></div>`).join(''):'<p class="small muted">No helpers right now.</p>'}
+ <fieldset class="hl-cs" style="margin-top:8px"><legend class="small">Courses they help with</legend>${hlBoxes('data-hl-nc',[])}</fieldset>
+ <label class="chk" style="margin-top:6px"><input type="checkbox" id="hl-st"> Can see students: usernames, scores and plan status, for their courses only</label>
+ <div style="margin-top:10px">${act.length?act.map(h=>{const cs=Array.isArray(h.courses)?h.courses:null;return `<div class="hl-row" data-hl-row="${esc(h.user_id)}"><b>${esc(h.email)}</b><span class="small muted">Ends ${fmtD(Date.parse(h.expires_at))}</span><button class="btn btn-ghost btn-sm" data-hl-rm="${esc(h.user_id)}" data-hl-em="${esc(h.email)}">Remove now</button>
+  ${cs?`<div class="hl-cs small" style="flex-basis:100%"><span class="muted">Courses:</span> ${hlBoxes('data-hl-uc',cs)}${cs.length?'':'<span class="pill amber">No course yet, so they can change nothing</span>'}</div>`:''}
+  <label class="chk small"><input type="checkbox" data-hl-st="${esc(h.user_id)}" ${h.students?'checked':''}> Can see students</label></div>`}).join(''):'<p class="small muted">No helpers right now.</p>'}
  ${old.length?`<details class="small" style="margin-top:6px"><summary class="muted">Ended (${old.length})</summary>${old.map(h=>`<div class="hl-row"><b>${esc(h.email)}</b><span class="small muted">Ended ${fmtD(Date.parse(h.expires_at))}</span></div>`).join('')}</details>`:''}</div>`}
 document.addEventListener('click',async e=>{const t=e.target;if(!U.owner||!t.closest||!t.closest('#hl-card'))return;const A=window.PB_ACCOUNT;if(!A||!A.helpers)return;
  try{
   if(t.id==='hl-grant'){const em=$('#hl-email').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){notify('Type their account email.','warn');return}
-   t.disabled=true;const r=await A.helpers.grant(em,+$('#hl-days').value,$('#hl-st').checked);notify(`${r&&r.email||em} has helper access until ${fmtD(Date.parse(r.expires_at))}.`);renderHelpers();return}
+   const cs=[...document.querySelectorAll('[data-hl-nc]:checked')].map(x=>x.value);if(!cs.length){notify('Tick the courses they help with.','warn');return}
+   t.disabled=true;const r=await A.helpers.grant(em,+$('#hl-days').value,$('#hl-st').checked,cs);notify(`${r&&r.email||em} can help with ${hlList(cs)} until ${fmtD(Date.parse(r.expires_at))}.`);renderHelpers();return}
   const rm=t.closest('[data-hl-rm]');if(rm){rm.disabled=true;await A.helpers.revoke(rm.dataset.hlRm);notify(`Helper access removed for ${rm.dataset.hlEm}. The database stops them right away.`);renderHelpers();return}
  }catch(err){t.disabled=false;notify(err.message||'Could not save.','err')}});
-document.addEventListener('change',async e=>{const t=e.target;if(!U.owner||!t.dataset||!t.dataset.hlSt)return;const A=window.PB_ACCOUNT;
- try{await A.helpers.students(t.dataset.hlSt,t.checked);notify(t.checked?'This helper can now see students.':'This helper can no longer see students.')}catch(err){t.checked=!t.checked;notify(err.message||'Could not save.','err')}});
+document.addEventListener('change',async e=>{const t=e.target;if(!U.owner||!t.closest)return;const row=t.closest('[data-hl-row]');if(!row||!(t.dataset.hlSt||t.hasAttribute('data-hl-uc')))return;const A=window.PB_ACCOUNT;
+ const uid=row.dataset.hlRow,st=row.querySelector('[data-hl-st]'),boxes=[...row.querySelectorAll('[data-hl-uc]')],cs=boxes.filter(x=>x.checked).map(x=>x.value);
+ try{if(boxes.length&&A.helpers.set)await A.helpers.set(uid,st.checked,cs);else await A.helpers.students(uid,st.checked);
+  notify(t.dataset.hlSt?(t.checked?'This helper can now see students of their courses.':'This helper can no longer see students.'):(cs.length?'This helper now helps with '+hlList(cs)+'.':'This helper has no course now, so they can change nothing.'));if(!t.dataset.hlSt)renderHelpers()}
+ catch(err){t.checked=!t.checked;notify(err.message||'Could not save.','err')}});
 
 // highlighting and crossing out
 
@@ -946,7 +964,7 @@ $('#ask-send').onclick=async()=>{const text=$('#ask-txt').value.trim();if(!text)
 
 // ───────── admin ─────────
 let asksAll=[];
-function initAdmin(db){if(!db)return;try{db.collection('asks').onSnapshot(async snap=>{asksAll=snap.docs.map(d=>({uid:d.id,...d.data()}));renderAdmin()},e=>{$('#a-list').textContent='Could not load questions.'})}catch(e){}
+function initAdmin(db){if(!db)return;if(U.owner)try{db.collection('asks').onSnapshot(async snap=>{asksAll=snap.docs.map(d=>({uid:d.id,...d.data()}));renderAdmin()},e=>{$('#a-list').textContent='Could not load questions.'})}catch(e){}
  $('#nw-go').onclick=async()=>{const t=$('#nw-t').value.trim(),b=$('#nw-b').value.trim(),u=$('#nw-u').value.trim();if(!t){notify('Add a headline.','warn');return}
   try{await db.collection('news').add({t,b,u:u.startsWith('https://')?u:'',at:Date.now()});$('#nw-t').value=$('#nw-b').value=$('#nw-u').value='';notify('Update posted.')}catch(e){notify('Could not post.','err')}}}
 async function renderAdmin(){const all=[];asksAll.forEach(d=>(d.items||[]).forEach(x=>all.push({...x,uid:d.uid})));all.sort((a,b)=>(!!a.reply-!!b.reply)||b.at-a.at);
@@ -975,7 +993,7 @@ let pubBusy=false;
 async function pubStats(){if(!S.db||!U.id||pubBusy)return;pubBusy=true;
  const by={},miss={};let c=0,w=0,last=0;
  for(const [qid,x] of Object.entries(S.d.stats)){const q=BYID[qid];if(!q)continue;const t=q.t;by[t]=by[t]||{c:0,w:0};by[t].c+=x.c;by[t].w+=x.w;c+=x.c;w+=x.w;if(x.w)miss[qid]=x.w;last=Math.max(last,x.t||0)}
- try{const ref=S.db.doc('stats/'+U.id),old=await ref.get(),nx=old.exists&&old.data().nx,px=old.exists&&old.data().px;await ref.set({name:ME.name||'',c,w,by,miss,last,up:Date.now(),...(nx?{nx}:{}),...(px?{px}:{})})}catch(e){}pubBusy=false}
+ try{const ref=S.db.doc('stats/'+U.id),old=await ref.get(),keep=Object.fromEntries(Object.entries(old.exists&&old.data()||{}).filter(([k])=>!['name','c','w','by','miss','last','up'].includes(k)));await ref.set({...keep,name:ME.name||'',c,w,by,miss,last,up:Date.now()})}catch(e){}pubBusy=false}
 
 // ───────── admin question editing (shared with every student) ─────────
 // Edits live in cfg/qe_<id>, added questions in cfg/qa_<id>. Admin writes; everyone reads.
@@ -1103,10 +1121,14 @@ document.addEventListener('click',async e=>{const t=e.target;if(!U.admin)return;
 
 // ───────── admin statistics ─────────
 let statsAll=[];
-function initStats(db){try{db.collection('stats').onSnapshot(s=>{statsAll=s.docs.map(d=>({uid:d.id,...d.data()}));if(curView==='stats')renderStats()},()=>{})}catch(e){}}
+function initStats(db){if(U.owner){try{db.collection('stats').onSnapshot(s=>{statsAll=s.docs.map(d=>({uid:d.id,...d.data()}));if(curView==='stats')renderStats()},()=>{})}catch(e){}return}
+ // a helper who can see students: only this course's students, scores and plan status, from the database
+ if(!U.seesSt||!U.user||!U.user.courseStudents)return;
+ const load=async()=>{try{const r=await U.user.courseStudents('pb');statsAll=(r||[]).map(x=>({...(x.stats||{}),uid:x.uid,name:x.name||'',c:+(x.stats&&x.stats.c)||0,w:+(x.stats&&x.stats.w)||0}));SUBS_ALL=Object.fromEntries((r||[]).map(x=>[x.uid,x.plan?{pb:x.plan}:{}]));if(curView==='stats')renderStats()}catch(e){}};
+ load();setInterval(load,120000)}
 $('#st-search')&&$('#st-search').addEventListener('input',()=>renderStats());
 const TRF={days:30,at:0,data:null,err:''};
-const TVN={home:'Home',start:'Start here',topics:'Study topics',videos:'Topic videos',patterns:'Exam patterns',practice:'Practice questions',flash:'Flashcards',exams:'Exam PDFs',notes:'My notes',review:'Review later',upload:'Upload an exam',preps:'My exam preps',profile:'Profile',mpep:'MPEP and updates',faq:'Help and FAQ',myvids:'My videos',signin:'Sign-in screen',...Object.fromEntries(Object.entries({start:'Start',guide:'Study guide',videos:'Videos',practice:'Practice',cases:'Case studies',exams:'Practice exams',cards:'Flashcards',notes:'Notes',review:'Review later',links:'Official links'}).flatMap(([k,v])=>[['nclex'+k,'NCLEX-RN: '+v],['pance'+k,'PA prep: '+(k==='cases'?'Pictures and EKGs':v)]]))};
+const TVN={home:'Home',start:'Start here',topics:'Study topics',videos:'Topic videos',patterns:'Exam patterns',practice:'Practice questions',flash:'Flashcards',exams:'Exam PDFs',notes:'My notes',review:'Review later',upload:'Upload an exam',preps:'My exam preps',profile:'Profile',mpep:'MPEP and updates',faq:'Help and FAQ',myvids:'My videos',signin:'Sign-in screen',...Object.fromEntries(Object.entries({start:'Start',guide:'Study guide',videos:'Videos',practice:'Practice',cases:'Case studies',exams:'Practice exams',cards:'Flashcards',notes:'Notes',review:'Review later',links:'Official links'}).flatMap(([k,v])=>[['nclex'+k,'NCLEX-RN: '+v],['pance'+k,'PA prep: '+(k==='cases'?'Pictures and EKGs':v)],['ged'+(k==='cases'?'essays':k),'High School Equivalency: '+(k==='cases'?'Essays':k==='exams'?'Practice tests':k==='links'?'Links':v)]]))};
 async function renderTraffic(force){const el=$('#st-traffic');if(!el)return;
  if(!window.PB_ACCOUNT||!PB_ACCOUNT.traffic){el.innerHTML='<h3>Site traffic</h3><p class="small muted">Traffic is counted on your own site (claimtopass.com), where sign-in runs through Supabase.</p>';return}
  if(!force&&TRF.data&&Date.now()-TRF.at<60000){drawTraffic();return}
@@ -1219,7 +1241,7 @@ function enterPrep(){P=null;clearInterval(timerI);$('#p-area').innerHTML='';PG()
 function leavePrep(){setMode('pb');go('start')}
 $('#prep-back')&&($('#prep-back').onclick=leavePrep);
 // ───────── Claim to Pass home: the exam pages the admin makes (each with its own price) and the student's own exam preps ─────────
-function pageOk(id){const p=PAGES.find(x=>x.id===id);return U.admin||!!(p&&!(+p.price>=0.5))||planOk(subOf(SUB,'c_'+id))}
+function pageOk(id){const p=PAGES.find(x=>x.id===id);return U.helps(id)||!!(p&&!(+p.price>=0.5))||planOk(subOf(SUB,'c_'+id))}
 function pagePrice(p){if(+p.price>=0.5&&!U.admin&&myPr('c_'+p.id))return money(myPr('c_'+p.id))+' a month, your price';return +p.price>=0.5?money(+p.price)+' a month':'Free'}
 function openPb(){if(GEN)setMode('pb');go('start')}
 // An exam page can have a web page of its own (url in cfg/pages), such as nclex.html.
@@ -1228,10 +1250,10 @@ async function openPage(id){if(pageUrl(id)){location.href=pageUrl(id);return}if(
 function renderHome(){const el=$('#home-pages');if(!el)return;const A=window.PB_ACCOUNT,live=!!(A&&A.checkout),inn=!!(A&&A.signedIn&&A.signedIn());
  const cards=[];const pbIn=pbOk();
  cards.push(`<div class="hp"><h4>Patent bar prep</h4><div class="hp-p">${BILL.pbOn===false?'Free':esc(pbPriceTxt())}</div><div class="hp-d">The USPTO registration exam: topic videos, ${PREVIEW?(PREVIEW.total||779):(BANK.length||895)} practice questions from past exams, predicted questions, flashcards and four timed final exams.</div><div class="row"><button class="btn btn-blue btn-sm" data-home-open="pb">Open</button><span class="pill ${pbIn?'green':'amber'}">${pbIn?(U.admin?'Admin':'You have access'):(+BILL.pbFree>0?BILL.pbFree+' free questions to try':'Not subscribed')}</span></div></div>`);
- PAGES.filter(p=>p.on||U.admin).forEach(p=>{const ok=pageOk(p.id),ed=U.admin&&HP_EDIT===p.id;
+ PAGES.filter(p=>p.on||U.helps(p.id)).forEach(p=>{const ok=pageOk(p.id),ed=U.helps(p.id)&&HP_EDIT===p.id;
   let btns=ok?`<button class="btn btn-blue btn-sm" data-home-open="c_${p.id}">Open</button>`:(!live?'<span class="small muted">Payments open on the site\'s own web address.</span>':`<button class="btn btn-blue btn-sm" data-plan-buy="c_${p.id}">${inn?'Get access for '+money(+p.price)+' a month':'Sign in to get access'}</button>`+(pageUrl(p.id)&&p.on?`<a class="btn btn-ghost btn-sm" href="${pageUrl(p.id)}">Try it free</a>`:''));
   const st=U.admin?`<span class="pill ${p.on?'green':'amber'}">${p.on?'On for students':'Off for students'}</span>`:ok?'<span class="pill green">You have access</span>':'';
-  cards.push(`<div class="hp"><h4>${esc(p.name)}</h4><div class="hp-p">${esc(pagePrice(p))}</div><div class="hp-d">${esc(p.desc||'')}${p.nq?` <span class="small muted">${p.nq} questions.</span>`:''}</div><div class="row">${btns}${st}${U.admin?pageSwitch(p)+`<button class="btn btn-ghost btn-sm" data-home-edit="${p.id}">${ed?'Close':'Edit'}</button>`:''}</div>${ed?`<div class="hp-ed"><label class="f" for="hp-n">Name</label><input type="text" id="hp-n" maxlength="60" value="${esc(p.name)}"><label class="f" for="hp-d">Description</label><textarea id="hp-d" rows="2" maxlength="300">${esc(p.desc||'')}</textarea><label class="f" for="hp-pr">Price a month (0 for free)</label><input type="number" id="hp-pr" min="0" max="999" step="0.01" value="${+p.price||0}" ${U.owner?'':'disabled title="Only the site owner can change prices"'}><label class="chk"><input type="checkbox" id="hp-on" ${p.on?'checked':''}> On for students (the same as Turn on)</label><div class="row"><button class="btn btn-blue btn-sm" data-home-save="${p.id}">Save</button><button class="btn btn-ghost btn-sm" data-home-del="${p.id}">${HP_DEL===p.id?'Press again to delete':'Delete page'}</button></div></div>`:''}</div>`)});
+  cards.push(`<div class="hp"><h4>${esc(p.name)}</h4><div class="hp-p">${esc(pagePrice(p))}</div><div class="hp-d">${esc(p.desc||'')}${p.nq?` <span class="small muted">${p.nq} questions.</span>`:''}</div><div class="row">${btns}${st}${U.helps(p.id)?pageSwitch(p)+`<button class="btn btn-ghost btn-sm" data-home-edit="${p.id}">${ed?'Close':'Edit'}</button>`:''}</div>${ed?`<div class="hp-ed"><label class="f" for="hp-n">Name</label><input type="text" id="hp-n" maxlength="60" value="${esc(p.name)}"><label class="f" for="hp-d">Description</label><textarea id="hp-d" rows="2" maxlength="300">${esc(p.desc||'')}</textarea><label class="f" for="hp-pr">Price a month (0 for free)</label><input type="number" id="hp-pr" min="0" max="999" step="0.01" value="${+p.price||0}" ${U.owner?'':'disabled title="Only the site owner can change prices"'}><label class="chk"><input type="checkbox" id="hp-on" ${p.on?'checked':''}> On for students (the same as Turn on)</label><div class="row"><button class="btn btn-blue btn-sm" data-home-save="${p.id}">Save</button><button class="btn btn-ghost btn-sm" data-home-del="${p.id}">${HP_DEL===p.id?'Press again to delete':'Delete page'}</button></div></div>`:''}</div>`)});
  if(U.admin&&PAGES_IN)NEW_PREPS.filter(n=>!PAGES.some(p=>p.id===n.id)).forEach(n=>cards.push(`<div class="hp"><h4>${esc(n.name)}</h4><div class="hp-d">New page, not set up yet. Only you see this card. Put its files in Supabase first (the steps are in its README), then open it once here. After that it gets a normal card with a price and a Turn on button.</div><div class="row"><a class="btn btn-blue btn-sm" href="${n.url}">Open it once</a><span class="pill amber">Not set up</span></div></div>`));
  el.innerHTML=cards.join('');
  const ad=$('#home-adm');if(ad)ad.innerHTML=U.owner?`<div class="card" style="margin-top:14px"><h3 style="margin:0">Create an exam page</h3><p class="small muted" style="margin:4px 0 8px">Only you can make and edit exam pages. Each one gets its own price. After you create it, it opens so you can upload its exams; press Save page for students when it is ready, then press Turn on.</p><div class="hp-ed" style="max-width:560px"><label class="f" for="hpn-n">Name</label><input type="text" id="hpn-n" maxlength="60" placeholder="For example: FE Civil exam"><label class="f" for="hpn-d">Description</label><textarea id="hpn-d" rows="2" maxlength="300" placeholder="What the page covers"></textarea><label class="f" for="hpn-pr">Price a month (0 for free)</label><input type="number" id="hpn-pr" min="0" max="999" step="0.01" value="30"><div class="row"><button class="btn btn-blue btn-sm" id="hpn-go">Create and open</button></div></div></div>`:'';
@@ -1241,18 +1263,18 @@ function renderHome(){const el=$('#home-pages');if(!el)return;const A=window.PB_
   mi.innerHTML=rows.join('')+`<a class="btn btn-ghost btn-sm" href="#preps">${rows.length?'Manage or create exam preps':'Create an exam prep'}</a>`}}
 // ───────── Turn on / Turn off: the admin's switch for each exam page (home card and Admin inbox) ─────────
 // A page with a web page of its own (url) can only be turned on after the admin opened it and its course files loaded (ready).
-const NEW_PREPS=[{id:'nclexrn',name:'NCLEX-RN prep',url:'nclex.html'},{id:'pance',name:'PA certification prep',url:'pance.html'}];let PG_ASK=null,PG_BUSY=false;
+const NEW_PREPS=[{id:'nclexrn',name:'NCLEX-RN prep',url:'nclex.html'},{id:'pance',name:'PA certification prep',url:'pance.html'},{id:'ged',name:'High School Equivalency Exam Prep',url:'hse.html'}];let PG_ASK=null,PG_BUSY=false;
 function pageSwitch(p){if(PG_BUSY)return '<button class="btn btn-ghost btn-sm" disabled>Saving…</button>';const ask=PG_ASK===p.id,pr=+p.price>=0.5?'at '+money(+p.price)+' a month':'free';
  if(p.on)return `<button class="btn btn-ghost btn-sm" data-pg-sw="${p.id}">${ask?'Press again to turn off':'Turn off'}</button>`;
  if(p.url&&!p.ready)return `<a class="btn btn-ghost btn-sm" href="${esc(pageUrl(p.id)||p.url)}">Check it first</a>`;
  return `<button class="btn btn-green btn-sm" data-pg-sw="${p.id}">${ask?'Press again to turn on, '+pr:'Turn on'}</button>`}
-function renderPgAdm(){const el=$('#adm-pages');if(!el||!U.admin||!PAGES_IN)return;const L=[...PAGES,...NEW_PREPS.filter(n=>!PAGES.some(p=>p.id===n.id))];
- el.innerHTML=`<h3>Exam pages: on or off</h3><p class="small muted">While a page is off, only you can open it. Turn it on when you are happy with it. Turning it off hides it from new students; anyone already paying keeps access.</p>`+(L.length?L.map(p=>`<div class="resitem"><div><b>${esc(p.name)}</b> <span class="pill ${p.on?'green':'amber'}">${p.on?'On':'Off'}</span><div class="small muted">${p.url&&!p.ready&&!p.on?'Open it once as the admin. When its questions load, you can turn it on.':esc(pagePrice(p))+(p.url||p.nq?'':'. No questions saved for students yet')}</div></div><div class="row">${pageSwitch(p)}<button class="btn btn-ghost btn-sm" data-pg-open="${p.id}">Open</button>${NEW_PREPS.some(n=>n.id===p.id)&&p.ready&&pageUrl(p.id)?`<a class="btn btn-ghost btn-sm" href="${pageUrl(p.id)}#edit">Edit content</a><a class="btn btn-ghost btn-sm" href="${pageUrl(p.id)}#stats">Statistics</a>`:''}</div></div>`).join(''):'<p class="muted">No exam pages yet. Make one on the home page.</p>')}
+function renderPgAdm(){helperNote();if(U.owner&&HL_PGS!==PAGES.map(p=>p.id).join())renderHelpers();const el=$('#adm-pages');if(!el||!(U.admin||U.helper)||!PAGES_IN)return;const L=[...PAGES,...(U.owner?NEW_PREPS.filter(n=>!PAGES.some(p=>p.id===n.id)):[])].filter(p=>U.helps(p.id));
+ el.innerHTML=`<h3>Exam pages: on or off</h3><p class="small muted">While a page is off, only you can open it. Turn it on when you are happy with it. Turning it off hides it from new students; anyone already paying keeps access.</p>`+(L.length?L.map(p=>`<div class="resitem"><div><b>${esc(p.name)}</b> <span class="pill ${p.on?'green':'amber'}">${p.on?'On':'Off'}</span><div class="small muted">${p.url&&!p.ready&&!p.on?'Open it once as the admin. When its questions load, you can turn it on.':esc(pagePrice(p))+(p.url||p.nq?'':'. No questions saved for students yet')}</div></div><div class="row">${pageSwitch(p)}<button class="btn btn-ghost btn-sm" data-pg-open="${p.id}">Open</button>${NEW_PREPS.some(n=>n.id===p.id)&&p.ready&&pageUrl(p.id)?`<a class="btn btn-ghost btn-sm" href="${pageUrl(p.id)}#edit">Edit content</a><a class="btn btn-ghost btn-sm" href="${pageUrl(p.id)}#stats">Statistics</a>`:''}</div></div>`).join(''):(U.owner?'<p class="muted">No exam pages yet. Make one on the home page.</p>':'<p class="muted">None of the courses you help with has an exam page of its own.</p>'))}
 async function flipPage(id){const p=PAGES.find(x=>x.id===id);if(!p||PG_BUSY)return;if(PG_ASK!==id){PG_ASK=id;renderHome();renderPgAdm();return}
  PG_ASK=null;PG_BUSY=true;renderHome();renderPgAdm();const on=!p.on;
  try{const d=await S.db.doc('cfg/pages').get(),L=d.exists&&Array.isArray(d.data().list)?d.data().list:[];if(!L.some(x=>x.id===id))throw 0;const N=L.map(x=>x.id===id?{...x,on}:x);await savePageList(N);PAGES=N;notify(on?p.name+' is on. Students can see it now.':p.name+' is off. New students can\'t see it.')}catch(e){notify('Could not save. Try again.','err')}
  PG_BUSY=false;renderHome();renderPgAdm()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-pg-sw],[data-pg-open]');if(!t||!U.admin)return;if(t.dataset.pgSw)flipPage(t.dataset.pgSw);else{const n=NEW_PREPS.find(x=>x.id===t.dataset.pgOpen);if(n&&!PAGES.some(p=>p.id===n.id))location.href=n.url;else openPage(t.dataset.pgOpen)}});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pg-sw],[data-pg-open]');if(!t||!U.helps(t.dataset.pgSw||t.dataset.pgOpen))return;if(t.dataset.pgSw)flipPage(t.dataset.pgSw);else{const n=NEW_PREPS.find(x=>x.id===t.dataset.pgOpen);if(n&&!PAGES.some(p=>p.id===n.id))location.href=n.url;else openPage(t.dataset.pgOpen)}});
 async function savePageList(L){await S.db.doc('cfg/pages').set({list:L,up:Date.now()})}
 $('#v-home')&&$('#v-home').addEventListener('click',async e=>{const t=e.target;if(t.disabled)return;
  const o=t.closest('[data-home-open]');if(o){const k=o.dataset.homeOpen;if(k==='pb')openPb();else await openPage(k.slice(2));return}
@@ -1328,7 +1350,7 @@ function renderProfile(){const el=$('#pf-body');if(!el)return;const A=window.PB_
   <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="pf-date" value="${esc(ed)}" aria-label="Exam date"><button class="btn btn-blue btn-sm" id="pf-date-s">Save date</button>${ed?'<button class="btn btn-ghost btn-sm" id="pf-date-x">Clear</button>':''}</div>
   ${ed?`<p style="margin-top:10px"><b>${left>1?left+' days to go':left===1?'1 day to go':left===0?'Your exam is today. Good luck!':'Your exam date has passed.'}</b> <span class="small muted">${esc(fmtD(new Date(ed+'T09:00')))}</span></p>`:''}</div>
  <div class="card" style="margin-top:16px"><h3>My patent bar progress</h3><div class="pf-grid">${stat(pbq.length+' of '+(BANK.length||'…'),'questions tried')}${stat(c+w?Math.round(c/(c+w)*100)+'%':'–','answers right')}${stat(vw+' of '+VIDEOS.length,'videos watched')}${stat(best===null?'–':best+'%','best final exam')}${stat(dn,'days studied')}${stat(streak,'day streak')}${stat(ms?fmtH(ms):'–','time studied')}${stat(nn,'notes')}${stat(nr,'in Review later')}</div></div>
- <div class="card" style="margin-top:16px"><h3>My exam pages</h3><p class="small muted">The Claim to Pass exam pages you have.</p>${[['pb','Patent bar prep',pbOk()&&(U.admin||BILL.pbOn===false||planOk(subOf(SUB,'pb')))||BANK.some(q=>st[q.id])],...PAGES.filter(p=>p.on||U.admin).map(p=>['c_'+p.id,p.name,pageOk(p.id)&&(U.admin||planOk(subOf(SUB,'c_'+p.id))||!!S.d.projects['c_'+p.id]||curProj()==='c_'+p.id)])].filter(x=>x[2]).map(([k,n])=>`<div class="hm-row"><b>${esc(n)}</b><button class="btn btn-blue btn-sm" data-pf-open="${k}">Open</button></div>`).join('')||'<p class="small">None yet. <a href="#home">See the exam pages</a>.</p>'}</div>
+ <div class="card" style="margin-top:16px"><h3>My exam pages</h3><p class="small muted">The Claim to Pass exam pages you have.</p>${[['pb','Patent bar prep',pbOk()&&(U.admin||BILL.pbOn===false||planOk(subOf(SUB,'pb')))||BANK.some(q=>st[q.id])],...PAGES.filter(p=>p.on||U.helps(p.id)).map(p=>['c_'+p.id,p.name,pageOk(p.id)&&(U.helps(p.id)||planOk(subOf(SUB,'c_'+p.id))||!!S.d.projects['c_'+p.id]||curProj()==='c_'+p.id)])].filter(x=>x[2]).map(([k,n])=>`<div class="hm-row"><b>${esc(n)}</b><button class="btn btn-blue btn-sm" data-pf-open="${k}">Open</button></div>`).join('')||'<p class="small">None yet. <a href="#home">See the exam pages</a>.</p>'}</div>
  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><h3 style="margin:0">Other exams</h3><p class="small muted" style="margin:4px 0 0">${np?np+' saved exam prep'+(np>1?'s':'')+(loose?', plus '+esc(prepName())+', not saved to your account':''):loose?esc(prepName())+', not saved to your account':'No exam preps yet.'}</p></div><a class="btn btn-ghost btn-sm" href="#preps">Open Other exams</a></div></div>`;
  renderPlans()}
 $('#pf-body')&&$('#pf-body').addEventListener('click',e=>{const t=e.target;const po=t.closest('[data-pf-open]');if(po){const k=po.dataset.pfOpen;if(k==='pb')openPb();else openPage(k.slice(2));return}
@@ -1570,7 +1592,7 @@ function initBilling(db){
  try{db.doc('cfg/pages').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};PAGES=Array.isArray(d.list)?d.list.filter(p=>p&&/^[a-z0-9]{3,24}$/.test(p.id||'')):[];PAGES_IN=true;renderPgAdm();if(curView==='home')renderHome();if(curView==='profile')renderProfile();renderPlans();prepFromUrl(true);if(GEN&&isPage(curProj()))applyMode(true)},()=>{PAGES_IN=true})}catch(e){}
  try{db.doc('cfg/billing').onSnapshot(s=>{BILL_IN=true;if(s.exists){const d=s.data()||{};BILL_OLD=!('pbUp' in d);BILL={...BILL,...d,...(BILL_OLD?{pbUp:280,pbUpMonths:6}:{}),...(!d.p199?{price:1.99}:{})}}resample();renderProj();renderPlans();if(typeof pbGate==='function')pbGate();if(curView==='stats')renderStats()},()=>{})}catch(e){}
  if(U.id)try{db.doc('subs/'+U.id).onSnapshot(s=>{const was=[planOk(subOf(SUB,'proj')),planOk(subOf(SUB,'pb'))];SUB=s.exists?s.data():null;renderPlans();if(!U.admin&&curView==='home')renderHome();if(!pbLand.done){pbLand.done=1;if(!GEN&&!pbOk()&&PB_ALL.includes(curView)&&!sessionStorage.getItem('pb.sample'))go('home')}if(/[?&]paid=1/.test(location.search)){if(!was[1]&&planOk(subOf(SUB,'pb')))notify('Thank you. Your patent bar plan is on, so everything is open.');else if(!was[0]&&planOk(subOf(SUB,'proj')))notify('Thank you. Your saving plan is on, so you can save your projects now.')}renderProj();pbGate();if(PREVIEW&&pbOk()){if(sessionStorage.getItem('pb.rl')){if(U.admin)courseMissing()}else{sessionStorage.setItem('pb.rl','1');location.reload()}}},()=>{})}catch(e){}
- if(U.admin)try{db.collection('subs').onSnapshot(s=>{SUBS_ALL=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(curView==='stats')renderStats()},()=>{})}catch(e){}
+ if(U.owner)try{db.collection('subs').onSnapshot(s=>{SUBS_ALL=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(curView==='stats')renderStats()},()=>{})}catch(e){}
  setInterval(pjAuto,60000);addEventListener('pagehide',pjAuto)}
 function wsUps(){return Object.entries(S.d.uploads).filter(([i,u])=>u&&u.gen!==false)}
 function wsSnap(){const ids=new Set(wsUps().map(([i])=>i));const inWs=k=>{const m=/^u:([^:]+):/.exec(k);return !!(m&&ids.has(m[1]))};

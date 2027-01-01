@@ -273,7 +273,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 .fkbox{margin:10px 0 12px;padding:12px 14px;border-radius:10px;border:1px solid light-dark(#9cc3e6,#3b6a95);background:light-dark(#eef6fd,#13283b)}.fk-h{margin-bottom:6px}.fk-r{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:4px 0}.fk-l{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667085);min-width:110px}.fk-k{font-weight:600}
 .app-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.app-card[hidden]{display:none}.app-ic img{display:block;border-radius:10px}.app-tx{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}.ins-steps{margin:8px 0 14px;padding-left:22px;line-height:1.6}.ins-steps svg{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2}
 .save-st{order:8;font:600 12px Inter,system-ui,sans-serif;padding:4px 10px 4px 22px;border-radius:999px;color:#dfe7f0;background:rgba(255,255,255,.08);position:relative;white-space:nowrap;margin-left:auto}.save-st:before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#9fb0c3}.save-st.ok:before{background:#2bc4b0}.save-st.busy:before{background:#f4ab3a;animation:svp 1s infinite alternate}.save-st.wait:before,.save-st.bad:before{background:#ff6b6b}.save-st.wait,.save-st.bad{background:rgba(255,107,107,.18);color:#fff}@keyframes svp{to{opacity:.3}}.save-st+.umenu{margin-left:8px!important}@media(max-width:640px){.save-st{font-size:0;padding:0;width:12px;height:12px;background:none}.save-st:before{left:2px}.save-st.wait,.save-st.bad{font-size:11px;padding:3px 8px 3px 18px;width:auto;height:auto}}
-body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .helper-only,body.sees-st .no-st{display:none!important}.helper-note:empty{display:none}.hl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.hl-row b{flex:1 1 200px}
+body.no-pb .pb-only,body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .helper-only,body.sees-st .no-st{display:none!important}.helper-note:empty{display:none}.hl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.hl-row b{flex:1 1 200px}
 .site-foot{margin:48px 0 0;padding:18px 0 0;border-top:1px solid var(--line,#e5e7eb);font-size:12.5px;line-height:1.5;color:var(--muted,#667085)}.site-foot p{margin:0 0 6px}.site-foot p:first-child{font-weight:600}
 .pbsample{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--amber-l,#fff7e0);border:1px solid light-dark(#f3d27a,#6b5a1e);font-size:14px}
 .uv{max-width:720px;max-height:86vh;overflow:auto}.uv h4{margin:14px 0 4px;font-size:14px}.uv ul{margin:0;padding-left:20px}.uv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.uv-grid div{background:var(--bg2,#f3f4f6);border-radius:8px;padding:8px;text-align:center}.uv-grid b{display:block;font-size:18px}.uv-grid span{font-size:12px;color:var(--muted)}.uv-t{width:100%;font-size:13px}.uv-t td{padding:3px 6px;border-bottom:1px solid var(--line,#e5e7eb)}.uv-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.u-del{color:light-dark(#b42318,#f97066)}
@@ -635,8 +635,9 @@ body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .
   <p class="small muted" id="qe-n" style="margin-top:8px"></p><div id="qe-list"></div></div>
 </section>
 <section class="view" id="v-admin">
-  <h2>Admin inbox</h2>
-  <p class="muted" style="margin-bottom:14px">Questions people sent with Ask admin. Your reply shows up in their Ask admin panel.</p>
+  <h2><span class="own-only">Admin inbox</span><span class="helper-only">Admin</span></h2>
+  <p class="notice helper-note"></p>
+  <p class="muted own-only" style="margin-bottom:14px">Questions people sent with Ask admin. Your reply shows up in their Ask admin panel.</p>
   <div class="card" id="adm-pages" style="margin-bottom:16px"><h3>Exam pages: on or off</h3><p class="muted">Loading…</p></div>
   <div class="card own-only" style="margin-bottom:16px"><h3>Get a ping when someone asks</h3>
     <p class="small muted">Uses ntfy, a free notification app with no account needed. Install ntfy on your phone (App Store or Google Play) or open ntfy.sh/app in a browser, press Make a private topic below, then subscribe to that same topic name in the app. Turn this on and you get a notification the moment a question comes in. The notification only says a question arrived; the question itself stays here in the inbox.</p>
@@ -644,8 +645,8 @@ body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .
     <label class="f" for="an-topic">Your private topic name</label><div class="row"><input type="text" id="an-topic" style="flex:1;min-width:200px"><button class="btn btn-ghost btn-sm" id="an-gen">Make a private topic</button></div>
     <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="an-save">Save</button><button class="btn btn-ghost btn-sm" id="an-test">Send a test ping</button><span class="small muted" id="an-st"></span></div>
   </div>
-  <div id="a-list" class="card st-only">Loading…</div><div class="card helper-only no-st" style="margin-bottom:16px"><p class="muted" style="margin:0">Students' questions are hidden for your helper account. The site owner can turn on "Can see students" for you.</p></div>
-  <div class="card" style="margin-top:16px"><h3>Post an MPEP update</h3>
+  <div id="a-list" class="card own-only">Loading…</div><div class="card helper-only" style="margin-bottom:16px"><p class="muted" style="margin:0">Questions students send with Ask admin go to the site owner.</p></div>
+  <div class="card pb-only" style="margin-top:16px"><h3>Post an MPEP update</h3>
     <label class="f" for="nw-t">Headline</label><input type="text" id="nw-t">
     <label class="f" for="nw-b">What changed and what students should do</label><textarea id="nw-b" rows="3"></textarea>
     <label class="f" for="nw-u">Link (https only, optional)</label><input type="text" id="nw-u">
@@ -681,9 +682,9 @@ body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,body:not(.is-helper) .
 <div id="notif"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="config.js?v=20270101d"></script>
-<script src="backend.js?v=20270101d"></script>
-<script src="app.js?v=20270101d"></script>
+<script src="config.js?v=20270102b"></script>
+<script src="backend.js?v=20270102b"></script>
+<script src="app.js?v=20270102b"></script>
 <script>(function(){var y=new Date().getFullYear(),e=document.getElementById("cr-yr");if(e&&y>2026)e.textContent="2026–"+y})()</script>
 </body>
 </html>
