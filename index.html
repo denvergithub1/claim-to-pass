@@ -266,6 +266,7 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 .txt-edit [data-tk][contenteditable]{outline:1.5px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:4px;cursor:text}.txt-edit [data-tk][contenteditable]:focus{outline:2px solid var(--accent);background:var(--accent-l)}
 .txtbar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;background:var(--navy);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(92vw,760px);box-shadow:var(--shadow-md);font-size:14px}.txtbar span{opacity:.85}.txtbar[hidden]{display:none}
 .txt-flash{animation:txtf 1.6s ease}@keyframes txtf{0%,60%{background:var(--amber-l)}100%{background:none}}
+.fx-item{border-top:1px solid var(--line,#e3e8ef);padding:10px 0}.fx-item:first-of-type{border-top:0}.fx-diff{display:grid;grid-template-columns:110px 1fr 1fr;gap:4px 10px;font-size:14px;margin:8px 0}.fx-diff .h{font-weight:600}.fx-old{background:#fdecec;border-radius:6px;padding:4px 6px;white-space:pre-wrap}.fx-new{background:#e7f6ec;border-radius:6px;padding:4px 6px;white-space:pre-wrap}@media(max-width:640px){.fx-diff{grid-template-columns:1fr}}.fx-st{font-size:13px;margin-top:4px}.sg-form{margin-bottom:16px}
 .who-row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line,#e3e8ef)}.who-row:first-of-type{border-top:0}.eh-row{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;padding:7px 0;border-top:1px solid var(--line,#e3e8ef);font-size:14px}@media(max-width:640px){.eh-row{grid-template-columns:1fr}}.eh-f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .home-promo{margin:14px 0 4px;padding:12px}.home-promo video{width:100%;display:block;border-radius:10px;background:#000;aspect-ratio:16/9}.promo-row{justify-content:space-between;align-items:center;margin-top:10px;gap:10px}.hp .btn[data-share]{margin-left:auto}
 .home-tour{margin:14px 0 4px}.home-tour summary{cursor:pointer;list-style-position:inside}
@@ -634,6 +635,7 @@ body.no-pb .pb-only,body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,bo
 <section class="view" id="v-qedit">
   <div class="row" style="justify-content:space-between"><h2>Edit questions</h2><button class="btn btn-blue" id="qe-new">Add a new question</button></div>
   <p class="muted" style="margin-bottom:12px">Reword any question, its choices, answer, explanation or MPEP section to make it clearer, or add your own questions. Changes are saved for every student and show up when their page loads. The original wording is kept, so you can undo an edit at any time.</p>
+  <div id="fx-card" class="card" style="margin-bottom:16px" hidden></div>
   <div id="qe-form" class="card" hidden style="margin-bottom:16px"></div>
   <div class="card"><div class="toolbar"><div style="flex:2"><label class="f" for="qe-q">Search</label><input type="search" id="qe-q" placeholder="Words in the question, or an ID like 2002-10-am-14"></div><div><label class="f" for="qe-t">Topic</label><select id="qe-t"></select></div><div><label class="f" for="qe-w">Show</label><select id="qe-w"><option value="all">All questions</option><option value="edited">Edited by you</option><option value="added">Added by you</option></select></div></div>
   <p class="small muted" id="qe-n" style="margin-top:8px"></p><div id="qe-list"></div></div>
@@ -687,9 +689,9 @@ body.no-pb .pb-only,body:not(.is-owner) .own-only,body:not(.sees-st) .st-only,bo
 <div id="notif"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="config.js?v=20270102f"></script>
-<script src="backend.js?v=20270102f"></script>
-<script src="app.js?v=20270102f"></script>
+<script src="config.js?v=20270102h"></script>
+<script src="backend.js?v=20270102h"></script>
+<script src="app.js?v=20270102h"></script>
 <script>(function(){var y=new Date().getFullYear(),e=document.getElementById("cr-yr");if(e&&y>2026)e.textContent="2026–"+y})()</script>
 </body>
 </html>

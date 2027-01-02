@@ -140,8 +140,9 @@ async function initSync(){
      // the course version of step 13 lists the helper's courses; before it, a helper helps with every course
      U.courses=U.me&&Array.isArray(U.me.courses)?U.me.courses:null;if(!U.helps('pb')){U.admin=false;U.seesSt=false}}
     document.body.classList.toggle('is-owner',U.owner);document.body.classList.toggle('sees-st',!!U.seesSt);document.body.classList.toggle('is-helper',U.helper);document.body.classList.toggle('no-pb',U.helper&&!U.admin);
-    if(U.admin){document.body.classList.add('is-admin');$('#nav-admin').hidden=false;$('#nav-stats').hidden=false;$('#nav-qedit').hidden=false;renderPgAdm();initAdmin(db);initStats(db);renderHelpers()}
-    else if(U.helper){$('#nav-admin').hidden=false;const na=$('#nav-admin');na.lastChild.textContent='Admin: your courses';renderPgAdm();renderHelpers()} }
+    if(U.admin){document.body.classList.add('is-admin');$('#nav-admin').hidden=false;$('#nav-stats').hidden=false;$('#nav-qedit').hidden=false;renderPgAdm();initAdmin(db);initStats(db);renderHelpers();renderFx()}
+    else if(U.helper){$('#nav-admin').hidden=false;const na=$('#nav-admin');na.lastChild.textContent='Admin: your courses';renderPgAdm();renderHelpers()}
+    if(!U.admin)fxMine()}
   known();
   if(db)initQEdits(db);
   if(!db||!user)return;
@@ -199,7 +200,7 @@ function route(){let v=(location.hash||(PREP_AT_LOAD&&!PREP_URL_DONE?'#start':'#
  if(ADMIN_V.includes(v)&&!U.admin&&!(U.helper&&v==='admin')){if(!U.known){curView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));return}v='home';try{history.replaceState(null,'','#home')}catch(e){}}curView=v;document.body.classList.toggle('at-home',['home','preps','profile'].includes(v));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='v-'+v));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));document.querySelectorAll('#tabbar [data-tv]').forEach(a=>a.classList.toggle('active',a.dataset.tv===v));sideMenu(false);
- if(v!=='practice'&&QH_Q)qhClose();if(v==='qedit'){qeHome();$('#qe-t').innerHTML='<option value="all">All topics</option>'+TOPICS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderQEdit()}if(v==='notes')renderNotes();if(v==='review')renderReview();if(v==='start')renderProgress();if(v==='upload')renderUploads();if(v==='preps')renderProj();if(v==='profile')renderProfile();if(v==='home'){renderHome();const ht=$('#home-tour');if(ht&&!ht.dataset.w){ht.dataset.w=1;ht.addEventListener('toggle',()=>{if(ht.open&&!$('#howto-home').src)loadInto($('#howto-home'),'how-to-use-this-site',$('#howto-home-st'),false)})}}if(v==='myvids')renderMyVids();if(v==='practice')updCount();if(v==='topics')renderTopics();if(v==='stats')renderStats();if(v==='flash')renderFlash();if(v==='patterns')renderPatterns();if(v==='start'){renderResume();renderPlans()}if(v==='practice'&&!P)renderResume();if(v==='faq'&&!$('#howto').src)loadInto($('#howto'),'how-to-use-this-site',$('#howto-st'),false);
+ if(v!=='practice'&&QH_Q)qhClose();if(v==='qedit'){qeHome();renderFx(true);$('#qe-t').innerHTML='<option value="all">All topics</option>'+TOPICS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderQEdit()}if(v==='notes')renderNotes();if(v==='review')renderReview();if(v==='start')renderProgress();if(v==='upload')renderUploads();if(v==='preps')renderProj();if(v==='profile')renderProfile();if(v==='home'){renderHome();const ht=$('#home-tour');if(ht&&!ht.dataset.w){ht.dataset.w=1;ht.addEventListener('toggle',()=>{if(ht.open&&!$('#howto-home').src)loadInto($('#howto-home'),'how-to-use-this-site',$('#howto-home-st'),false)})}}if(v==='myvids')renderMyVids();if(v==='practice')updCount();if(v==='topics')renderTopics();if(v==='stats')renderStats();if(v==='flash')renderFlash();if(v==='patterns')renderPatterns();if(v==='start'){renderResume();renderPlans()}if(v==='practice'&&!P)renderResume();if(v==='faq'&&!$('#howto').src)loadInto($('#howto'),'how-to-use-this-site',$('#howto-st'),false);
  updAskCtx();if(typeof pbGate==='function')pbGate();if(typeof trackView==='function')trackView(v);window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 // phone: the side menu opens as a sheet from the Menu button in the bottom bar
@@ -543,7 +544,7 @@ function renderQ(){
  const top=P.mode==='exam'?`<div class="row" style="justify-content:space-between;margin-top:16px"><span class="pill amber">${P.final?'Final exam '+P.final:'Timed session'} · ${Object.keys(P.ans).length} of ${P.qs.length} answered</span><label class="chk mi-opt small" title="Off at the start of every timed session and final. When on, each question gets a Main idea button, which shows the answer."><input type="checkbox" id="q-mi-opt" ${P.miOpt?'checked':''}> Main idea help</label><span><span class="small muted">Time left </span><span class="timer" id="p-timer">${fmtT(P.limit-clockMs()/1000)}</span></span><button class="btn btn-red btn-sm" id="q-finish">Finish and score</button></div><div class="palette">${P.qs.map((x,i)=>`<button data-i="${i}" class="${P.ans[x.id]!==undefined?'done':''} ${i===P.i?'cur':''} ${P.fl[x.id]?'flag':''}" aria-label="Question ${i+1}">${i+1}</button>`).join('')}</div>`:'';
  const nAns=Object.keys(P.ans).length,pc=Math.round(nAns/P.qs.length*100);
  if(QH_Q&&QH_Q!==q.id)qhClose();
- $('#p-area').innerHTML=top+(canEditQ(q)?`<div class="q-edbar"><button class="btn btn-ghost btn-sm" id="q-ed" data-qid="${esc(q.id)}" aria-expanded="${QH_Q===q.id}">${QH_Q===q.id?'Close the editor':'✏️ Edit this question'}</button><span class="small muted">${q.exam.startsWith('u:')?(U.admin&&isPage(curProj())?'Only you see this. Press Save page for students afterwards.':'Only you see this button, because you made this exam.'):'Only you see this. Changes go to every student.'}</span></div>`:'')+`<div class="q-card">
+ $('#p-area').innerHTML=top+(!canEditQ(q)&&fxCan(q)&&(show||P.done)?fxBar(q):'')+(canEditQ(q)?`<div class="q-edbar"><button class="btn btn-ghost btn-sm" id="q-ed" data-qid="${esc(q.id)}" aria-expanded="${QH_Q===q.id}">${QH_Q===q.id?'Close the editor':'✏️ Edit this question'}</button><span class="small muted">${q.exam.startsWith('u:')?(U.admin&&isPage(curProj())?'Only you see this. Press Save page for students afterwards.':'Only you see this button, because you made this exam.'):'Only you see this. Changes go to every student.'}</span></div>`:'')+`<div class="q-card">
   ${setBar(pc,nAns)}
   <div class="q-top"><b class="q-num">Question ${P.i+1}<span class="muted" style="font-weight:500"> of ${P.qs.length}</span></b><span class="q-topic">${esc(TN[q.t]||q.t||'Uploaded question')}</span><span>${P.final?'':esc(qLabel(q))}</span>${lawPill(q)}<span class="small muted" id="q-saved" title="Your answers, highlights, cross-outs and time are saved as you go. If the page closes, press Continue on Start here or Practice to pick up where you left off." style="margin-left:auto;color:var(--green)"></span></div>
   ${q.f?`<div class="facts-box"><b>Facts for this question</b><br><span data-hl="f">${esc(q.f)}</span></div>`:''}
@@ -579,8 +580,9 @@ async function renderWho(){const els=[...document.querySelectorAll('.adm-who')];
  const body=act.length?act.map(h=>{const cs=Array.isArray(h.courses)?h.courses:null,last=WHO_LAST[h.user_id];
    return `<div class="who-row"><b>${esc(h.email)}</b><span>${cs?(cs.length?esc(cs.map(hlName).join(', ')):'<span class="pill amber">No course</span>'):'Every course'}</span><span class="small muted">${h.students?'Can see students':'No student details'} · Ends ${fmtD(Date.parse(h.expires_at))} · ${last?'Last edit '+fmtD(Date.parse(last))+', '+new Date(last).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'No edits yet'}</span></div>`}).join('')
   :'<p class="small" style="margin:4px 0">Only you. Nobody else can edit right now.</p>';
- els.forEach(x=>x.innerHTML=`<h3>Who can edit right now</h3>${body}<p class="small muted" style="margin:8px 0 0">Helpers edit only the courses shown. Prices, payments, free access, the Admin inbox and deleting students stay with you. <a href="#stats">Change helpers or see the edit history</a></p>`)}
-function ehWhat(x){const p=x.path||'',id=p.split('/')[1]||'';
+ let fx='';try{FX_COUNTS=A.fixes?await A.fixes.counts()||{}:{};const e=Object.entries(FX_COUNTS).filter(([,n])=>n>0);if(e.length)fx=`<p class="small" style="margin:8px 0 0"><b>Suggested fixes waiting:</b> ${e.map(([c,n])=>esc(hlName(c))+' '+n).join(', ')}. ${FX_COUNTS.pb?'<a href="#qedit">Review the patent bar ones</a>':''}</p>`}catch(e){}
+ els.forEach(x=>x.innerHTML=`<h3>Who can edit right now</h3>${body}${fx}<p class="small muted" style="margin:8px 0 0">Helpers edit only the courses shown. Prices, payments, free access, the Admin inbox and deleting students stay with you. <a href="#stats">Change helpers or see the edit history</a></p>`)}
+function ehWhat(x){const p=x.path||'',id=p.split('/')[1]||'';if(p.startsWith('fix/'))return (x.action==='accepted a student\'s fix'?'Accepted':'Declined')+' a student\'s fix for question '+id;
  if(p==='cfg/pages')return x.action;
  if(p.startsWith('news/'))return (x.action==='removed'?'Removed':'Posted or changed')+' an MPEP update';
  if(id.startsWith('qe_'))return 'Edited patent bar question '+id.slice(3);
@@ -1051,7 +1053,7 @@ function qeList(){const f=($('#qe-q').value||'').trim().toLowerCase(),t=$('#qe-t
 function renderQEdit(){const el=$('#qe-list');if(!el)return;if(!U.admin){el.innerHTML='<p class="muted">This page is for the site admin only.</p>';return}
  const qs=qeList();$('#qe-n').textContent=`${qs.length} question${qs.length===1?'':'s'} · ${Object.keys(QE).length} edited · ${Object.keys(QA).length} added by you`;
  el.innerHTML=qs.slice(0,60).map(q=>`<div class="thread"><div class="small muted">${esc(q.exam==='adm'?'Added by you':qLabel(q))} · ${esc(TN[q.t]||q.t)} · answer ${esc(q.a||'–')}${QE[q.id]?' · <span class="pill amber">edited</span>':''}${q.law==='old'?' · <span class="pill red">retired</span>':''}</div>${esc(q.q.slice(0,180))}${q.q.length>180?'…':''} <button class="btn btn-ghost btn-sm" data-qe="${esc(q.id)}">Edit</button></div>`).join('')+(qs.length>60?`<p class="small muted">Showing 60 of ${qs.length}. Search to narrow it down.</p>`:'')||'<p class="muted">No questions match.</p>'}
-function qeForm(q,isNew){QE_SEL=isNew?null:q.id;const c=q.c||{};
+function qeForm(q,isNew){QE_SEL=isNew?null:q.id;QE_SUG=null;const c=q.c||{};
  $('#qe-form').innerHTML=`<h3>${isNew?'Add a new question':'Edit '+esc(q.exam==='adm'?'your question':qLabel(q))}</h3>
  ${isNew?'':`<p class="small muted">Your changes replace what students see the next time their page loads (open pages update on their own). ${QE[q.id]?'This question has your edits. Press "Undo my edits" to go back to the original.':''}</p>`}
  <label class="f">Topic</label><select id="qe-ft">${TOPICS.map(t=>`<option value="${t.id}" ${q.t===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
@@ -1103,6 +1105,60 @@ function uqSave(id){const u=upOf({id});const up=u&&S.d.uploads[u.i];if(!up){noti
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
  const b=t.closest('#q-ed');if(b){if(QH_Q===b.dataset.qid){qhClose();return}const q=(P&&P.qs||[]).find(x=>x.id===b.dataset.qid)||BYID[b.dataset.qid];if(q&&canEditQ(q))qhOpen(q);return}
  if(t.id==='uq-save')uqSave(t.dataset.qid);if(t.id==='uq-cancel')qhClose()});
+// ───────── suggested fixes: a student suggests a corrected question; the admin or a helper accepts it (step 17) ─────────
+const FXF=[['q','Question'],['c','Choices'],['a','Correct answer'],['e','Explanation']];let MYFX={},FX_LIST=null,FX_ERR='',QE_SUG=null,FX_COUNTS={};
+function fxCan(q){return !!(q&&window.PB_ACCOUNT&&PB_ACCOUNT.fixes&&BYID[q.id]&&!upOf(q)&&!(GEN&&isPage(curProj())))}
+function fxNorm(k,v){if(k==='c'){const o=v||{};return JSON.stringify(Object.keys(o).sort().filter(l=>o[l]).map(l=>[l,o[l]]))}return JSON.stringify(v??'')}
+function fxSame(a,b,k){return fxNorm(k,(a||{})[k])===fxNorm(k,(b||{})[k])}
+function fxPick(q){const c=q.c||{};return {q:q.q||'',c:Object.fromEntries(Object.entries(c).filter(([k,v])=>v)),a:q.a||'',e:q.e||''}}
+function fxBar(q){const m=MYFX[q.id],when=m?fmtD(Date.parse(m.decided_at||m.at)):'';
+ const st=!m?'':m.status==='pending'?`You suggested a fix on ${when}. It is waiting for the admin.`:m.status==='accepted'?`Your suggested fix was accepted on ${when}. Thank you!`:m.status==='declined'?`Your suggested fix was not accepted.${m.reply?' The admin said: '+esc(m.reply):''}`:'';
+ return `<div class="q-edbar"><button class="btn btn-ghost btn-sm" id="q-sg" data-qid="${esc(q.id)}" aria-expanded="false">Spot a mistake? Suggest a fix</button>${st?`<span class="small muted">${st}</span>`:''}</div>`}
+function fxOpen(q){const h=qhHost();h.querySelectorAll('.sg-form').forEach(x=>x.remove());const A=window.PB_ACCOUNT;
+ if(A.signedIn&&!A.signedIn()){notify('Sign in to suggest a fix. Your account keeps track of what happens to it.','warn');A.open&&A.open('in');return}
+ const x=fxPick(q),m=MYFX[q.id],d=document.createElement('div');d.className='card sg-form';
+ d.innerHTML=`<h3>Suggest a fix</h3><p class="small muted">Change what is wrong below and say why. Nothing changes for other students until the admin accepts it.</p>
+ <label class="f" for="sg-note">What is wrong? (required)</label><textarea id="sg-note" rows="2" maxlength="1500" placeholder="For example: the answer should be C, because the rule changed in 2013.">${m&&m.status==='pending'?esc(m.note||''):''}</textarea>
+ <label class="f" for="sg-q">Question</label><textarea id="sg-q" rows="4">${esc(x.q)}</textarea>
+ ${['A','B','C','D','E'].map(k=>`<label class="f" for="sg-c${k}">Choice ${k}${k==='E'?' (leave empty if there are only four)':''}</label><input type="text" id="sg-c${k}" value="${esc(x.c[k]||'')}">`).join('')}
+ <label class="f" for="sg-a">Correct answer</label><select id="sg-a">${['A','B','C','D','E'].map(k=>`<option ${x.a===k?'selected':''}>${k}</option>`).join('')}</select>
+ <label class="f" for="sg-e">Explanation</label><textarea id="sg-e" rows="3">${esc(x.e)}</textarea>
+ <div class="row" style="margin-top:10px"><button class="btn btn-blue btn-sm" id="sg-send" data-qid="${esc(q.id)}">Send my suggestion</button><button class="btn btn-ghost btn-sm" id="sg-cancel">Cancel</button>${m&&m.status==='pending'?`<button class="btn btn-ghost btn-sm" id="sg-wd" data-id="${m.id}">Take back my waiting suggestion</button>`:''}</div>`;
+ h.appendChild(d);const b=$('#q-sg');if(b)b.setAttribute('aria-expanded','true');setTimeout(()=>$('#sg-note').focus(),30)}
+function fxClose(){const h=$('#p-qe-host');if(h)h.querySelectorAll('.sg-form').forEach(x=>x.remove());const b=$('#q-sg');if(b)b.setAttribute('aria-expanded','false')}
+async function fxSend(b){const q=BYID[b.dataset.qid];if(!q)return;const note=$('#sg-note').value.trim();if(note.length<3){notify('Say in a few words what is wrong.','warn');$('#sg-note').focus();return}
+ const c={};['A','B','C','D','E'].forEach(k=>{const v=$('#sg-c'+k).value.trim();if(v)c[k]=v});
+ const prop={q:$('#sg-q').value.trim(),c,a:$('#sg-a').value,e:$('#sg-e').value.trim()},orig=fxPick(q);
+ if(JSON.stringify(prop)===JSON.stringify(orig)&&!note){notify('Nothing changed.','warn');return}
+ if(!prop.c[prop.a]){notify(`The correct answer (${prop.a}) has no text.`,'warn');return}
+ b.disabled=true;try{const r=await PB_ACCOUNT.fixes.send('pb',q.id,qLabel(q),orig,prop,note);MYFX[q.id]={id:r&&r.id,status:'pending',at:new Date().toISOString(),note};fxClose();renderQ();notify(r&&r.replaced?'Your suggestion is updated. Thank you!':'Thank you! The admin will look at your suggestion.')}
+ catch(e){b.disabled=false;notify(e.message||'Could not send. Try again.','err')}}
+async function fxMine(){const A=window.PB_ACCOUNT;if(!A||!A.fixes||!A.signedIn||!A.signedIn())return;try{const L=await A.fixes.mine('pb');MYFX={};(L||[]).slice().reverse().forEach(x=>{if(x.status!=='withdrawn')MYFX[x.qid]=x;else delete MYFX[x.qid]})}catch(e){}}
+document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest)return;
+ const b=t.closest('#q-sg');if(b){if($('#p-qe-host .sg-form')){fxClose();return}const q=BYID[b.dataset.qid];if(q)fxOpen(q);return}
+ if(t.id==='sg-send')fxSend(t);if(t.id==='sg-cancel')fxClose();
+ if(t.id==='sg-wd'){try{await PB_ACCOUNT.fixes.withdraw(+t.dataset.id);const k=Object.keys(MYFX).find(k=>MYFX[k].id==t.dataset.id);if(k)delete MYFX[k];fxClose();renderQ();notify('Your suggestion is taken back.')}catch(err){notify(err.message||'Could not take it back.','err')}}});
+// admin and helpers: the list of waiting suggestions on Edit questions
+function fxVal(k,v){if(k==='c')return Object.entries(v||{}).map(([l,s])=>l+'. '+s).join('\n');return String(v??'')}
+async function renderFx(force){const el=$('#fx-card');if(!el||!U.admin)return;const A=window.PB_ACCOUNT;if(!A||!A.fixes){el.hidden=true;return}
+ if(force||!FX_LIST){try{FX_LIST=await A.fixes.list('pb','pending');FX_ERR=''}catch(e){FX_LIST=[];FX_ERR=e.message||'Could not load suggestions.'}}
+ fxNav();el.hidden=false;const L=FX_LIST||[];
+ el.innerHTML=`<h3>Suggested fixes from students${L.length?` (${L.length})`:''}</h3><p class="small muted">Students can suggest a corrected question. Nothing changes until you accept. "Open in the editor" fills the editor with their wording, so you can adjust it before you save. Saving accepts it.</p>${FX_ERR?`<p class="notice small">${esc(FX_ERR)}</p>`:''}
+ ${L.length?L.map(x=>{const q=BYID[x.qid],cur=q?fxPick(q):null,changed=cur&&FXF.some(([k])=>k in (x.orig||{})&&!fxSame(cur,x.orig,k));
+  const rows=FXF.filter(([k])=>k in (x.prop||{})&&!fxSame(x.orig,x.prop,k)).map(([k,n])=>`<span class="h">${n}</span><span class="fx-old">${esc(fxVal(k,(x.orig||{})[k]))||'<i>empty</i>'}</span><span class="fx-new">${esc(fxVal(k,(x.prop||{})[k]))||'<i>empty</i>'}</span>`).join('');
+  return `<div class="fx-item" data-fx="${x.id}"><div><b>${esc(x.label||x.qid)}</b> <span class="small muted">· ${esc(x.name)} · ${fmtD(Date.parse(x.at))}${x.others?` · ${x.others} other suggestion${x.others>1?'s':''} for this question`:''}</span></div>
+   <div class="small" style="margin-top:4px"><b>What is wrong:</b> ${esc(x.note)}</div>
+   ${!q?'<p class="notice small">This question is no longer in the bank.</p>':changed?'<p class="notice small">This question was edited after the student saw it. Compare with the current wording in the editor.</p>':''}
+   ${rows?`<div class="fx-diff"><span></span><span class="small muted">Now</span><span class="small muted">Suggested</span>${rows}</div>`:'<p class="small muted">No wording change, only the note above.</p>'}
+   <div class="row">${q?`<button class="btn btn-blue btn-sm" data-fx-open="${x.id}">Open in the editor</button>`:''}<button class="btn btn-ghost btn-sm" data-fx-ok="${x.id}">Mark as accepted</button><input type="text" id="fx-r${x.id}" placeholder="Reason, if you decline (the student sees it)" maxlength="300" style="flex:1;min-width:180px"><button class="btn btn-ghost btn-sm" data-fx-no="${x.id}">Decline</button></div></div>`}).join(''):'<p class="small muted">No suggestions waiting.</p>'}`}
+function fxNav(){const n=(FX_LIST||[]).length,a=$('#nav-qedit');if(a&&a.lastChild)a.lastChild.textContent=n?`Edit questions (${n} suggested)`:'Edit questions'}
+async function fxDecide(id,status,reply){try{await PB_ACCOUNT.fixes.decide(id,status,reply);FX_LIST=(FX_LIST||[]).filter(x=>x.id!==id);renderFx();notify(status==='accepted'?'Accepted. The student sees that their fix was accepted.':'Declined. The student sees your reason.')}catch(e){notify(e.message||'Could not save the decision.','err')}}
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||!t.closest('#fx-card'))return;
+ if(t.dataset.fxOpen){const x=(FX_LIST||[]).find(y=>y.id==t.dataset.fxOpen),q=x&&BYID[x.qid];if(!q)return;qeForm(q,false);const p=x.prop||{};
+  if('q' in p)$('#qe-fq').value=p.q;if(p.c)['A','B','C','D','E'].forEach(k=>{$('#qe-c'+k).value=p.c[k]||''});if(p.a)$('#qe-fa').value=p.a;if('e' in p)$('#qe-fe').value=p.e;
+  QE_SUG=x.id;$('#qe-form').hidden=false;$('#qe-form').insertAdjacentHTML('afterbegin',`<p class="notice small" id="qe-sug">Filled in from ${esc(x.name)}'s suggestion: ${esc(String(x.note||'').replace(/[.!?]+$/,''))}. Saving accepts it.</p>`);$('#qe-form').scrollIntoView({block:'start'});return}
+ if(t.dataset.fxOk)fxDecide(+t.dataset.fxOk,'accepted');
+ if(t.dataset.fxNo)fxDecide(+t.dataset.fxNo,'declined',($('#fx-r'+t.dataset.fxNo)||{}).value||'')});
 async function qeSave(b){const x=qeRead();if(!x.q){notify('Type the question first.','warn');return}if(Object.keys(x.c).length<2){notify('Add at least two choices.','warn');return}if(!x.c[x.a]){notify(`The correct answer (${x.a}) has no text.`,'warn');return}
  if(!x.f)delete x.f;if(!x.nw)delete x.nw;if(!x.pl)delete x.pl;b.disabled=true;
  try{if(b.dataset.new){const id='adm-'+uid8();await QE_DB.doc('cfg/qa_'+id).set({...x,id,at:Date.now()});notify('Question added. Students see it under "Added by the admin" and in its topic.')}
@@ -1110,7 +1166,7 @@ async function qeSave(b){const x=qeRead();if(!x.q){notify('Type the question fir
    if(BYID[id]&&BYID[id].exam==='adm'){await QE_DB.doc('cfg/qa_'+id).set({...QA[id],...x,id,up:Date.now()})}
    else if(!Object.keys(diff).length&&!QE[id]){notify('Nothing changed.');b.disabled=false;return}
    else await QE_DB.doc('cfg/qe_'+id).set({...diff,at:Date.now()});notify('Saved. Students see the new wording when their page loads.')}
-  $('#qe-form').hidden=true;if(QH_Q)qhClose()}catch(e){notify('Could not save. Check that you are signed in as the admin.','err')}b.disabled=false}
+  $('#qe-form').hidden=true;if(QH_Q)qhClose();if(QE_SUG){const s=QE_SUG;QE_SUG=null;fxDecide(s,'accepted')}}catch(e){notify('Could not save. Check that you are signed in as the admin.','err')}b.disabled=false}
 document.addEventListener('click',async e=>{const t=e.target;if(!t.closest||!t.closest('#v-qedit,#qe-form'))return;
  const ed=t.closest('[data-qe]');if(ed){qeForm(BYID[ed.dataset.qe],false);return}
  if(t.id==='qe-new')qeForm({t:'t102',c:{}},true);

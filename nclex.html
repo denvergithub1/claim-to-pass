@@ -255,6 +255,9 @@ mark.hl{background:#fde047;color:#111;border-radius:2px;padding:0 1px;cursor:poi
 .txt-edit [data-tk][contenteditable]{outline:1.5px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:4px;cursor:text}.txt-edit [data-tk][contenteditable]:focus{outline:2px solid var(--accent);background:var(--accent-l)}
 .txtbar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;background:var(--navy);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(92vw,760px);box-shadow:var(--shadow-md);font-size:14px}.txtbar span{opacity:.85}.txtbar[hidden]{display:none}
 .txt-flash{animation:txtf 1.6s ease}@keyframes txtf{0%,60%{background:var(--amber-l)}100%{background:none}}
+.fx-item{border-top:1px solid var(--line,#e3e8ef);padding:10px 0}.fx-item:first-of-type{border-top:0}.fx-diff{display:grid;grid-template-columns:110px 1fr 1fr;gap:4px 10px;font-size:14px;margin:8px 0}.fx-diff .h{font-weight:600}.fx-old{background:#fdecec;border-radius:6px;padding:4px 6px;white-space:pre-wrap}.fx-new{background:#e7f6ec;border-radius:6px;padding:4px 6px;white-space:pre-wrap}@media(max-width:640px){.fx-diff{grid-template-columns:1fr}}.fx-st{font-size:13px;margin-top:4px}.sg-form{margin-bottom:16px}
+.who-row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line,#e3e8ef)}.who-row:first-of-type{border-top:0}.eh-row{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;padding:7px 0;border-top:1px solid var(--line,#e3e8ef);font-size:14px}@media(max-width:640px){.eh-row{grid-template-columns:1fr}}.eh-f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.home-promo{margin:14px 0 4px;padding:12px}.home-promo video{width:100%;display:block;border-radius:10px;background:#000;aspect-ratio:16/9}.promo-row{justify-content:space-between;align-items:center;margin-top:10px;gap:10px}.hp .btn[data-share]{margin-left:auto}
 .home-tour{margin:14px 0 4px}.home-tour summary{cursor:pointer;list-style-position:inside}
 .acc-row td{background:var(--soft,#f6f7f9)}.acc-t{width:100%;border-collapse:collapse}.acc-t th,.acc-t td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line,#e5e7eb)}
 @media(max-width:700px){.acc-t thead{display:none}.acc-t tr{display:block;border-bottom:1px solid var(--line,#e5e7eb);padding:6px 0}.acc-t td{display:block;border:0;padding:2px 0}}
@@ -303,6 +306,7 @@ mark.uh,.nv-h mark,.nv-n mark,.nx mark{color:#111;border-radius:3px;padding:1px 
 .nitem{display:block;width:100%;text-align:left;font:inherit;color:inherit}.nv-c{margin-bottom:12px}.nv-q{font-weight:600;margin-top:2px}.nv-h{margin-top:10px;line-height:1.6}.nv-x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px}.nv-n{margin-top:12px;padding:10px 12px;border-left:3px solid var(--accent);background:var(--bg);overflow-wrap:anywhere}
 @media(max-width:600px){.lb-i[type=text]{width:100%;flex:1 1 140px}header>.savest{padding:4px}}
 .nbox{width:100%;max-width:none!important;box-sizing:border-box}
+.fx-r{margin-top:10px}.fx-v{padding:8px 10px;border:1px solid var(--border);border-radius:8px}.fx-v>div{white-space:pre-wrap;overflow-wrap:anywhere}.fx-v.new{border-color:var(--green)}#sg{margin-top:14px;border-top:1px solid var(--border)}#sg .card{margin-top:6px}
 </style>
 </head>
 <body>
@@ -321,6 +325,6 @@ mark.uh,.nv-h mark,.nv-n mark,.nx mark{color:#111;border-radius:3px;padding:1px 
 <script src="config.js"></script>
 <script>window.PB_CONFIG=window.PB_CONFIG||{};PB_CONFIG.contentBucket='nclex';PB_CONFIG.privateContent=true</script>
 <script src="backend.js"></script>
-<script src="nclex.js?v=20270101b"></script>
+<script src="nclex.js?v=20270102a"></script>
 </body>
 </html>
